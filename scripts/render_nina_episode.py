@@ -184,7 +184,7 @@ for _, v_name in BONE_MAP:
     nina_rest_local_rel[v_name] = (prw.inverted() @ rw).normalized()
 
 
-def sample_mixamo_clip(fbx_path, sample_frames):
+def sample_mixamo_clip(fbx_path, sample_frames, pingpong_span=None):
     existing = set(bpy.data.objects.keys())
     bpy.ops.import_scene.fbx(filepath=fbx_path)
     new_objs = [bpy.data.objects[k] for k in bpy.data.objects.keys() if k not in existing]
@@ -204,7 +204,15 @@ def sample_mixamo_clip(fbx_path, sample_frames):
 
     clip_deltas = {}
     for f_req in sample_frames:
-        scene.frame_set(f_min + ((f_req - 1) % span))
+        if pingpong_span and pingpong_span < span:
+            # Smooth seamless ping-pong within centered home-row window (0..N..0) so hands never drift off compact keyboards!
+            cyc = pingpong_span * 2
+            pos = (f_req - 1) % cyc
+            off = pos if pos <= pingpong_span else (cyc - pos)
+            mf = f_min + off
+        else:
+            mf = f_min + ((f_req - 1) % span)
+        scene.frame_set(mf)
         bpy.context.view_layer.update()
         frame_d = {}
         for m_name, v_name in BONE_MAP:
@@ -235,7 +243,8 @@ SAMPLE_FRAMES = sorted(set(
     + [TOTAL_FRAMES]
 ))
 
-typing_deltas = sample_mixamo_clip(TYPING_FBX, SAMPLE_FRAMES)
+# Keep Typing.fbx smoothly ping-ponged within its centered home-row window (frames 1..88)
+typing_deltas = sample_mixamo_clip(TYPING_FBX, SAMPLE_FRAMES, pingpong_span=87)
 idle_deltas = sample_mixamo_clip(IDLE_FBX, SAMPLE_FRAMES)
 
 # Look target presets: (head_pitch, head_yaw, head_roll), (eye_pitch, eye_yaw), torso_yaw_deg
