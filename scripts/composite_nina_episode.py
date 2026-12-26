@@ -20,24 +20,25 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1080, 1920, 30
 
-# Ultra-Minimal Apple / Linear Monochrome + Single Warm Amber Accent Palette
-CHARCOAL = (20, 21, 26, 242)            # #14151A matte charcoal card surface
-CHARCOAL_SUB = (28, 30, 37, 232)        # #1C1E25 subtle recessed sub-panel
-CHARCOAL_AMBER = (36, 31, 22, 238)      # subtle warm-tinted surface for active amber focus
-HAIRLINE = (255, 255, 255, 36)          # delicate 1.5px Linear-style hairline border
-HAIRLINE_SOFT = (255, 255, 255, 20)     # subtle divider line
-HAIRLINE_ACTIVE = (255, 255, 255, 92)   # crisp active monochrome outline
-WHITE = (250, 251, 253, 255)            # #FAFBFD crisp pure white
-TEXT_MUTED = (146, 152, 166, 255)       # #9298A6 refined neutral gray
-TEXT_DIM = (102, 108, 122, 255)         # #666C7A receded comparison text
-AMBER = (245, 185, 81, 255)             # #F5B951 single signature warm amber accent!
-AMBER_BORDER = (245, 185, 81, 185)
-AMBER_PILL_BG = (245, 185, 81, 28)
+# Elevated Apple / Linear Monochrome + Single Warm Amber Accent Palette
+# Elevated 1 step above twilight buildings (#20232E) with crisp 30% luminous rim so cards POP!
+CHARCOAL = (32, 35, 46, 246)            # #20232E elevated matte charcoal card surface
+CHARCOAL_SUB = (42, 46, 60, 238)        # #2A2E3C clean recessed sub-panel
+CHARCOAL_AMBER = (56, 47, 32, 245)      # warm-lit amber focus surface
+CHARCOAL_DARK_TXT = (20, 22, 29, 255)   # crisp dark ink on solid amber pill badge
+HAIRLINE = (255, 255, 255, 78)          # crisp 30% Linear rim light separating card from night sky!
+HAIRLINE_SOFT = (255, 255, 255, 32)     # subtle divider & inactive outline
+HAIRLINE_ACTIVE = (255, 255, 255, 130)  # clear active monochrome focus outline
+WHITE = (252, 253, 255, 255)            # #FCFDFF pure crisp white
+TEXT_MUTED = (168, 174, 188, 255)       # #A8AEBC crisp readable neutral gray
+TEXT_DIM = (114, 120, 136, 255)         # #727888 receded comparison text
+AMBER = (247, 190, 84, 255)             # #F7BE54 luminous warm amber accent!
+AMBER_BORDER = (247, 190, 84, 235)
 
 SOFT_EDGE = (12, 14, 20, 228)
-EMERALD = (92, 232, 168, 255)           # reserved strictly for Boss speaker micro-badge (matches 3D puck LED)
-BOSS_TAG_BG = (16, 22, 24, 226)
-BOSS_TAG_BORDER = (92, 232, 168, 165)
+EMERALD = (92, 232, 168, 255)
+BOSS_TAG_BG = (22, 30, 32, 238)
+BOSS_TAG_BORDER = (92, 232, 168, 200)
 
 
 def load_font(size, weight="heavy"):
@@ -99,32 +100,32 @@ def build_hook_pill(hook_cfg, alpha=1.0):
     tbb = d.textbbox((0, 0), text, font=FONT_HOOK_TITLE)
     tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
 
-    pad_x = 46
-    pad_top, pad_bot, gap = 24, 28, 12
-    pw = max(tw, kw + 24) + pad_x * 2
+    pad_x = 64
+    pad_top, pad_bot, gap = 36, 38, 18
+    pw = max(tw, kw + 28) + pad_x * 2
     ph = pad_top + kh + gap + th + pad_bot
     x0 = (W - pw) // 2
 
     # Soft wide cinema ambient shadow
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 12, x0 + pw, y0 + ph + 12], radius=24, fill=(4, 5, 10, 165))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=18))
+    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 16, x0 + pw, y0 + ph + 16], radius=28, fill=(2, 4, 10, 195))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=22))
     ov.alpha_composite(sh)
 
     d = ImageDraw.Draw(ov)
-    # Matte charcoal container + ultra-crisp 2px hairline border
-    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=24, fill=CHARCOAL, outline=HAIRLINE, width=2)
-    # Subtle warm amber top accent bar (centered, sleek 48px hairline)
-    bar_w = 56
-    d.rounded_rectangle([(W - bar_w) // 2, y0 + 1, (W + bar_w) // 2, y0 + 4], radius=2, fill=AMBER)
+    # Elevated charcoal container + crisp 2px luminous rim border
+    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=28, fill=CHARCOAL, outline=HAIRLINE, width=2)
+    # Sleek warm amber top accent bar with generous breathing space above kicker
+    bar_w = 64
+    d.rounded_rectangle([(W - bar_w) // 2, y0 + 2, (W + bar_w) // 2, y0 + 6], radius=2, fill=AMBER)
 
     # Centered micro-kicker with tiny warm amber dot
-    dot_r = 4
-    k_total_w = dot_r * 2 + 10 + kw
+    dot_r = 5
+    k_total_w = dot_r * 2 + 12 + kw
     kx0 = (W - k_total_w) // 2
     ky_mid = y0 + pad_top + kh // 2
     d.ellipse([kx0, ky_mid - dot_r, kx0 + dot_r * 2, ky_mid + dot_r], fill=AMBER)
-    d.text((kx0 + dot_r * 2 + 10 - kbb[0], y0 + pad_top - kbb[1]), kicker, font=FONT_HOOK_KICKER, fill=AMBER)
+    d.text((kx0 + dot_r * 2 + 12 - kbb[0], y0 + pad_top - kbb[1]), kicker, font=FONT_HOOK_KICKER, fill=AMBER)
 
     # Crisp bold white editorial headline
     d.text(((W - tw) // 2 - tbb[0], y0 + pad_top + kh + gap - tbb[1]), text, font=FONT_HOOK_TITLE, fill=WHITE)
@@ -145,32 +146,32 @@ def build_floating_ux_card(card, t):
     slide_y = int((1.0 - min(1.0, dt / 0.18)) ** 2 * 20)
 
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cw, ch = 920, 428
+    cw, ch = 928, 444
     x0 = (W - cw) // 2
-    y0 = int(card.get("y", 185)) + slide_y
+    y0 = int(card.get("y", 178)) + slide_y
 
-    # Wide soft ambient drop shadow
+    # Deep elevated shadow so card physically pops off twilight night sky
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 18, x0 + cw, y0 + ch + 18], radius=28, fill=(2, 3, 8, 180))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=22))
+    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 20, x0 + cw, y0 + ch + 20], radius=30, fill=(2, 3, 8, 210))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=26))
     ov.alpha_composite(sh)
 
     d = ImageDraw.Draw(ov)
-    # Pure matte charcoal card with subtle 2px Linear hairline border
-    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=28, fill=CHARCOAL, outline=HAIRLINE, width=2)
+    # Elevated charcoal card + crisp 30% luminous rim border
+    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=30, fill=CHARCOAL, outline=HAIRLINE, width=2)
 
-    pad = 40
-    # Top sleek amber monochrome pill badge
+    pad = 42
+    # Solid Warm Amber pill badge w/ dark ink text & generous 12x24 padding (instant eye magnet!)
     badge = card.get("badge", "UX PRINCIPLE").upper()
     bbb = d.textbbox((0, 0), badge, font=FONT_CARD_BADGE)
-    bw, bh = (bbb[2] - bbb[0]) + 32, (bbb[3] - bbb[1]) + 16
-    bx0, by0 = x0 + pad, y0 + 32
-    d.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=bh // 2, fill=AMBER_PILL_BG, outline=AMBER_BORDER, width=1)
-    d.text((bx0 + 16 - bbb[0], by0 + 8 - bbb[1] - 1), badge, font=FONT_CARD_BADGE, fill=AMBER)
+    bw, bh = (bbb[2] - bbb[0]) + 48, (bbb[3] - bbb[1]) + 24
+    bx0, by0 = x0 + pad, y0 + 34
+    d.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=bh // 2, fill=AMBER)
+    d.text((bx0 + 24 - bbb[0], by0 + 12 - bbb[1] - 1), badge, font=FONT_CARD_BADGE, fill=CHARCOAL_DARK_TXT)
 
     # Clean editorial headline with generous spacing
     title = card.get("title", "")
-    t_y = by0 + bh + 18
+    t_y = by0 + bh + 20
     d.text((x0 + pad, t_y), title, font=FONT_CARD_TITLE, fill=WHITE)
 
     # Hairline horizontal divider
@@ -186,7 +187,7 @@ def build_floating_ux_card(card, t):
     gap = 24
     col_w = (cw - pad * 2 - gap) // 2
 
-    # Left Column: BEFORE (crisp white monochrome when active, gently recedes when Fix activates)
+    # Left Column: BEFORE
     lx0 = x0 + pad
     l_fill = CHARCOAL_SUB
     l_outline = HAIRLINE_ACTIVE if not fix_active else HAIRLINE_SOFT
@@ -194,26 +195,25 @@ def build_floating_ux_card(card, t):
     l_stat_col = WHITE if not fix_active else TEXT_DIM
     l_note_col = TEXT_MUTED if not fix_active else TEXT_DIM
 
-    d.rounded_rectangle([lx0, box_y, lx0 + col_w, box_y + box_h], radius=20, fill=l_fill, outline=l_outline, width=2)
-    d.text((lx0 + 28, box_y + 24), card.get("before_label", "BEFORE").upper(), font=FONT_CARD_LABEL, fill=l_label_col)
-    d.text((lx0 + 28, box_y + 62), card.get("before_stat", ""), font=FONT_CARD_STAT, fill=l_stat_col)
-    d.text((lx0 + 28, box_y + 150), card.get("before_note", ""), font=FONT_CARD_NOTE, fill=l_note_col)
+    d.rounded_rectangle([lx0, box_y, lx0 + col_w, box_y + box_h], radius=22, fill=l_fill, outline=l_outline, width=2)
+    d.text((lx0 + 30, box_y + 26), card.get("before_label", "BEFORE").upper(), font=FONT_CARD_LABEL, fill=l_label_col)
+    d.text((lx0 + 30, box_y + 64), card.get("before_stat", ""), font=FONT_CARD_STAT, fill=l_stat_col)
+    d.text((lx0 + 30, box_y + 152), card.get("before_note", ""), font=FONT_CARD_NOTE, fill=l_note_col)
 
-    # Right Column: THE FIX (receded monochrome before switch -> illuminates with single Warm Amber accent!)
+    # Right Column: THE FIX (illuminates cleanly with Warm Amber!)
     rx0 = lx0 + col_w + gap
     r_fill = CHARCOAL_AMBER if fix_active else CHARCOAL_SUB
     r_outline = AMBER_BORDER if fix_active else HAIRLINE_SOFT
     r_label_col = AMBER if fix_active else TEXT_DIM
-    r_stat_col = WHITE if fix_active else TEXT_DIM
-    r_note_col = (224, 228, 236, 255) if fix_active else TEXT_DIM
+    r_stat_col = AMBER if fix_active else TEXT_DIM
+    r_note_col = WHITE if fix_active else TEXT_DIM
 
-    d.rounded_rectangle([rx0, box_y, rx0 + col_w, box_y + box_h], radius=20, fill=r_fill, outline=r_outline, width=2)
-    # Subtle warm amber corner dot indicator when Fix is active
+    d.rounded_rectangle([rx0, box_y, rx0 + col_w, box_y + box_h], radius=22, fill=r_fill, outline=r_outline, width=3 if fix_active else 2)
     if fix_active:
-        d.ellipse([rx0 + col_w - 34, box_y + 26, rx0 + col_w - 22, box_y + 38], fill=AMBER)
-    d.text((rx0 + 28, box_y + 24), card.get("after_label", "THE FIX").upper(), font=FONT_CARD_LABEL, fill=r_label_col)
-    d.text((rx0 + 28, box_y + 62), card.get("after_stat", ""), font=FONT_CARD_STAT, fill=r_stat_col)
-    d.text((rx0 + 28, box_y + 150), card.get("after_note", ""), font=FONT_CARD_NOTE, fill=r_note_col)
+        d.ellipse([rx0 + col_w - 36, box_y + 26, rx0 + col_w - 22, box_y + 40], fill=AMBER)
+    d.text((rx0 + 30, box_y + 26), card.get("after_label", "THE FIX").upper(), font=FONT_CARD_LABEL, fill=r_label_col)
+    d.text((rx0 + 30, box_y + 64), card.get("after_stat", ""), font=FONT_CARD_STAT, fill=r_stat_col)
+    d.text((rx0 + 30, box_y + 152), card.get("after_note", ""), font=FONT_CARD_NOTE, fill=r_note_col)
 
     if alpha < 0.999:
         ov.putalpha(ov.split()[3].point(lambda v: int(v * alpha)))
@@ -242,13 +242,15 @@ def build_subtitle_layer(sub, bottom_y=1410):
         tbb = dt.textbbox((0, 0), tag_txt, font=FONT_TAG)
         ttw, tth = tbb[2] - tbb[0], tbb[3] - tbb[1]
         dot_r = 6
-        tag_w, tag_h = ttw + 46 + dot_r * 2, tth + 18
-        tx0, ty0 = (W - tag_w) // 2, start_y - tag_h - 18
-        ds.rounded_rectangle([tx0, ty0 + 4, tx0 + tag_w, ty0 + tag_h + 4], radius=tag_h // 2, fill=(4, 8, 12, 145))
+        pad_x_tag, pad_y_tag, dot_gap = 32, 14, 14
+        tag_w = ttw + pad_x_tag * 2 + dot_r * 2 + dot_gap
+        tag_h = tth + pad_y_tag * 2
+        tx0, ty0 = (W - tag_w) // 2, start_y - tag_h - 22
+        ds.rounded_rectangle([tx0, ty0 + 6, tx0 + tag_w, ty0 + tag_h + 6], radius=tag_h // 2, fill=(4, 8, 12, 165))
         dt.rounded_rectangle([tx0, ty0, tx0 + tag_w, ty0 + tag_h], radius=tag_h // 2,
                              fill=BOSS_TAG_BG, outline=BOSS_TAG_BORDER, width=2)
-        dt.ellipse([tx0 + 20, ty0 + tag_h // 2 - dot_r, tx0 + 20 + dot_r * 2, ty0 + tag_h // 2 + dot_r], fill=EMERALD)
-        dt.text((tx0 + 32 + dot_r * 2 - tbb[0], ty0 + 9 - tbb[1] - 1), tag_txt, font=FONT_TAG, fill=EMERALD)
+        dt.ellipse([tx0 + pad_x_tag, ty0 + tag_h // 2 - dot_r, tx0 + pad_x_tag + dot_r * 2, ty0 + tag_h // 2 + dot_r], fill=EMERALD)
+        dt.text((tx0 + pad_x_tag + dot_r * 2 + dot_gap - tbb[0], ty0 + pad_y_tag - tbb[1] - 1), tag_txt, font=FONT_TAG, fill=EMERALD)
 
     cur_y = start_y
     for ln, lw, lh, bx0, by0 in metrics:
