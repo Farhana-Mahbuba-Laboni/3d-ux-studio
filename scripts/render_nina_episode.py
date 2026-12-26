@@ -67,7 +67,8 @@ NINA_DIALOGUE = [s for s in SUBS if s["speaker"].lower() != "boss"]
 NINA_LIP, SPEECH_ENERGY = align_dialogue_visemes(TOTAL_FRAMES, FPS, RAW_NINA_LIP, NINA_DIALOGUE)
 
 BLEND_IN = ep.get("blend_set", os.path.join(ASSET_DIR, "nina_ux_office.blend"))
-MIXAMO_DIR = ep.get("mixamo_dir", "/Users/farhanamahbuba/Downloads/3d style")
+DEFAULT_MIXAMO_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "local_studio", "mixamo")
+MIXAMO_DIR = ep.get("mixamo_dir", DEFAULT_MIXAMO_DIR)
 TYPING_FBX = ep.get("typing_fbx", os.path.join(MIXAMO_DIR, "Typing.fbx"))
 IDLE_FBX = ep.get("idle_fbx", os.path.join(MIXAMO_DIR, "Sitting Idle.fbx"))
 if not os.path.exists(TYPING_FBX):

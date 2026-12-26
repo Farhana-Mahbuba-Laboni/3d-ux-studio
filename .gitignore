@@ -1,3 +1,6 @@
+# Private local studio assets (character .vrm, Mixamo .fbx, raw episode audio/configs)
+local_studio/
+
 # Generated media, audio, and frame caches
 *.mp4
 *.mov
