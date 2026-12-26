@@ -2,7 +2,7 @@
 
 <img src="./docs/showcase/nina_avatar.jpg" width="128" height="128" alt="Nina — 3D UX Designer" style="border-radius: 50%;" />
 
-# Nina 3D UX Studio
+# 3D UX Studio
 
 ### Declarative Headless Blender + Python Animation Engine for Short-Form UX Storytelling
 
@@ -58,7 +58,7 @@ Creating animated UX design Shorts traditionally forces a frustrating tradeoff:
 - **2D Generative AI workflows** suffer from constant character drift, mangled hands, disappearing background props, and "AI slop" fatigue.
 - **Manual 3D animation in Blender's GUI** takes days per 30-second video.
 
-**Nina 3D UX Studio** bridges **UX design, creative direction, and Python pipeline engineering**: build one cohesive twilight 3D office set once, lock a reusable VRoid rig + Mixamo retargeting math + procedural expression engine, and turn every future UX psychology episode into a **3-command headless build**.
+**3D UX Studio** bridges **UX design, creative direction, and Python pipeline engineering**: build one cohesive twilight 3D office set once, lock a reusable VRoid rig + Mixamo retargeting math + procedural expression engine, and turn every future UX psychology episode into a **3-command headless build**.
 
 ---
 
@@ -130,7 +130,7 @@ Every optimization was benchmarked on a standard Apple Silicon MacBook rendering
 ## Repository Structure
 
 ```text
-nina-3d-ux-studio/
+3d-ux-studio/
 ├── scripts/
 │   ├── prepare_nina_audio.py       # Boss speakerphone EQ, intercom chime, room ambience & cues.json
 │   ├── vrm_mood_engine.py          # VRoid Mood State Machine, phoneme aligner, breathing & hair physics
