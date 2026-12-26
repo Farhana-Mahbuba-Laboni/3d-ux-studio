@@ -1,22 +1,17 @@
-"""Permanent 1-Command Declarative Blender Episode Engine for Nina 3D UX Shorts.
+"""Headless Blender 5.3 episode runner driven by declarative episode.json configs.
 
-Driven by a tiny ~30-line episode.json (zero 450-line script rewrites per episode!).
-Bakes in every production lock automatically:
-  - Uses permanently locked assets/nina_ux_office.blend (smooth mouse, AO contact shadows,
-    merged keycaps, bouncing 3-bar emerald speaker EQ, unified monitor+desk staging)
-  - Upgraded vrm_mood_engine.py: wide-open mobile phoneme visemes, persistent gradual VRoid
-    emotions, subtle 12-15 deg upper-torso turn toward Boss speaker, cubic head easing,
-    real eye-line locks, continuous breathing, ponytail secondary physics
-  - 5 locked cinema cameras:
-      * boss_speaker    (supports continuous Rack Focus to Nina's face via `rack_focus`!)
-      * ots_monitor     (Over-the-Shoulder showing custom `monitor_ui_png`!)
-      * nina_cu         (standard balanced cinema close-up)
-      * nina_cu_explain (tilted slightly up: Nina in lower 55%, top 40% open for floating UX cards!)
-      * office_wide     (unified 30mm desk shot showing monitor + speaker + lamp together)
-  - Strict cut-boundary posture switches (`typing` / `idle` — zero mid-shot desk clipping!)
-  - Optional 1-click `lighting_mood`: "twilight" (default), "morning", or "rainy"
-  - Cool-Laptop Fast Render defaults (75% 810x1440 JPEG q=95, 6 samples, use_fast_gi=False)
-  - Supports `--stills` (6-panel QA gate), `--video` (full ~4.5m render), and `--patch S:E` (~45s)!
+Features:
+  - Loads locked assets/nina_ux_office.blend (merged keycaps, smooth mouse, contact AO,
+    3-bar audio-reactive speaker EQ, unified monitor and desk layout).
+  - Applies vrm_mood_engine.py (persistent VRoid moods, wide-open phoneme visemes,
+    12.5 deg torso turn toward speaker, cubic head easing, eye-line tracking,
+    breathing, and J_Sec_Hair* ponytail lag).
+  - Five fixed cameras: boss_speaker (with optional rack_to_nina focus pull),
+    ots_monitor (custom monitor_ui_png), nina_cu, nina_cu_explain, and office_wide.
+  - Cut-boundary posture switching (typing / idle) to avoid mid-shot desk clipping.
+  - Lighting presets: twilight (default), morning, or rainy.
+  - Fast EEVEE defaults (810x1440 JPEG q=95, 6 samples, use_fast_gi=False) with
+    --stills, --video, and --patch START:END modes.
 
 Usage:
   Blender -b --python render_nina_episode.py -- --episode /tmp/ep02/episode.json --cues /tmp/ep02/cues.json --out-dir /tmp/ep02/render [--stills | --video | --patch 105:130,325:405]

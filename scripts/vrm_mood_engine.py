@@ -1,26 +1,17 @@
-"""Reusable Automatic VRoid (VRM 0.0) Mood, Phoneme Lip-Sync & Living Physics Engine.
+"""VRoid (VRM 0.0) mood state machine, phoneme lip-sync, and secondary motion helpers.
 
-Permanently fixes every classic 3D animation stiffness/robot issue across ALL episodes:
-  1. Emotional Persistence (State Machine): Characters NEVER snap back to blank
-     VRoid neutral between cuts or after gestures (e.g., facepalms). Smooth cubic
-     blends with customizable buildup speeds (e.g., 12-16f gradual annoyance!).
-  2. True Text+Audio Phoneme Viseme Aligner (`align_dialogue_visemes`):
-     Converts actual spoken English lines + audio RMS envelope into real distinct
-     visemes (bilabial M/B/P lip closures, rounded O/U, wide E/I, open A) so mouths
-     form real consonant/vowel shapes instead of simple vertical volume flapping.
-  3. Smart Lip-Sync Mouth Hand-off + Dialogue Brow Micro-Emphasis:
-     Brows & eyes stay 100% locked in active mood during speech (+ subtle syllable
-     brow emphasis pulses), while resting mouth shapes smoothly dip for vowels and
-     return cleanly on pauses. Non-destructive blinks use max(mood_close, blink).
-  4. Living Body, Eye-Line, Breathing & Ponytail Secondary Physics:
-     - Smooth cubic ease-in/out head turns (ZERO linear snaps!)
-     - Real eye-bone tracking (`J_Adj_L_FaceEye` / `J_Adj_R_FaceEye`) toward real
-       scene targets (`monitor`, `speaker`, `camera`, `ceiling_sigh`)
-     - Continuous 0.25 Hz chest breathing + gentle torso sway + talking micro-nods
-     - Automatic spring-damped ponytail/hair physics on all `J_Sec_Hair*` chains!
-  5. Living Cinema Camera Drift (`add_living_camera_drift`):
-     Adds subtle smooth breathing push-in/drift to every camera so zero shots feel
-     like static security cameras.
+Modules included:
+  1. Mood state machine: keeps facial presets active across cuts with smooth cubic
+     ramps (12 to 16 frames) instead of snapping back to neutral between beats.
+  2. Text + audio phoneme aligner (`align_dialogue_visemes`): maps English lines
+     and 30 fps RMS envelopes onto VRM A/I/U/E/O/Close shape keys with mobile-safe
+     vertical jaw openings and <=2-frame bilabial closures.
+  3. Non-destructive blinks and brow emphasis: combines blink pulses via
+     max(mood_close, blink) while keeping resting brows active during speech.
+  4. Body, eye-line, and hair follow-through: cubic head turns, eye-bone targeting
+     (monitor, speaker, camera, ceiling_sigh), 0.25 Hz chest breathing, subtle
+     talking nods, and spring-damped J_Sec_Hair* ponytail lag.
+  5. Camera drift (`add_living_camera_drift`): subtle slow push-in per shot.
 """
 
 import math

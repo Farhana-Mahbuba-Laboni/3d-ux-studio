@@ -1,8 +1,8 @@
-"""Reusable 1-Command Audio Mastering & Cue Generator for Nina 3D UX Shorts.
+"""Audio mastering and cue generator for 3D UX Shorts.
 
-Reads a tiny episode.json and outputs:
-  - master_48k.wav (48 kHz stereo: Boss speakerphone EQ + intercom chime + clean Nina voice + real office ambience!)
-  - cues.json (30 fps boss_led_frames, raw nina_lipsync envelope, shifted subtitles & windows)
+Reads an episode.json config and outputs:
+  - master_48k.wav (48 kHz stereo: Boss intercom EQ, chime, clean Nina voice, office ambience)
+  - cues.json (30 fps boss_led_frames, nina_lipsync envelope, shifted subtitles and windows)
 
 Usage:
   python3 prepare_nina_audio.py --episode /tmp/ep02/episode.json --out-dir /tmp/ep02

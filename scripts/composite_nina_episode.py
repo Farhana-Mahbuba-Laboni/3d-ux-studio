@@ -1,15 +1,13 @@
-"""Permanent 1-Command Compositor for Nina 3D UX Shorts (1080x1920, 30 fps, 48 kHz).
+"""Compositor for 3D UX Shorts (1080x1920, 30 fps, 48 kHz).
 
-Signature Visual Design System: Ultra-Minimal Apple / Linear Monochrome + Single Warm Amber Accent (#F5B951)
-  1. Lanczos upscales cool-laptop 810x1440 JPEGs -> crisp 1080x1920
-  2. Frame-0 Editorial Monochrome Hook Card (matte charcoal #14151A, 1.5px hairline border,
-     warm amber micro-kicker + bold white headline)
-  3. Floating Above-Head Editorial Typographic UX Cards (`ux_cards`) in the top 40% above Nina:
-     generous whitespace, big bold stats, pure matte charcoal monochrome + 1 single warm amber
-     accent (#F5B951) highlighting the fix state (zero noisy red/green dashboard boxes!)
-  4. Sleek bold Avenir Next Heavy captions (4px dark edge + soft blurred drop shadow,
-     auto-lowered below Nina's chin whenever an above-head UX card is active!)
-  5. Outputs final MP4 + 1 stitched 6-panel QA contact sheet JPEG!
+Handles post-render assembly from 810x1440 Blender JPEG frames:
+  1. Lanczos upscale to 1080x1920.
+  2. Frame-0 hook card (matte charcoal #20232E, hairline border, amber kicker).
+  3. Floating above-head UX cards (`ux_cards`) in the top 40% frame region with
+     a single warm amber accent (#F7BE54) highlighting the solution state.
+  4. Outlined Avenir Next Heavy captions that shift below the speaker's chin
+     whenever an above-head UX card is active.
+  5. Exports the final H.264/AAC MP4 plus a 6-panel QA contact sheet JPEG.
 """
 import argparse
 import json
