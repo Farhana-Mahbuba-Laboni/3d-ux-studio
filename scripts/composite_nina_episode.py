@@ -1,22 +1,18 @@
 """Permanent 1-Command Compositor for Nina 3D UX Shorts (1080x1920, 30 fps, 48 kHz).
 
-Handles all overlays declaratively from episode.json + cues.json:
+Signature Visual Design System: Ultra-Minimal Apple / Linear Monochrome + Single Warm Amber Accent (#F5B951)
   1. Lanczos upscales cool-laptop 810x1440 JPEGs -> crisp 1080x1920
-  2. Frame-0 Instant-In frosted twilight Hook Pill
-  3. Floating Above-Head Animated UX Visual Cards (`ux_cards`) in the top 40% above Nina
-     (Before/After UI comparison cards OR Metric Drop/Fix cards — zero face overlap!)
+  2. Frame-0 Editorial Monochrome Hook Card (matte charcoal #14151A, 1.5px hairline border,
+     warm amber micro-kicker + bold white headline)
+  3. Floating Above-Head Editorial Typographic UX Cards (`ux_cards`) in the top 40% above Nina:
+     generous whitespace, big bold stats, pure matte charcoal monochrome + 1 single warm amber
+     accent (#F5B951) highlighting the fix state (zero noisy red/green dashboard boxes!)
   4. Sleek bold Avenir Next Heavy captions (4px dark edge + soft blurred drop shadow,
-     warm-yellow #F7CD4A keyword highlight, emerald `BOSS · SPEAKER` micro-badge)
+     auto-lowered below Nina's chin whenever an above-head UX card is active!)
   5. Outputs final MP4 + 1 stitched 6-panel QA contact sheet JPEG!
-
-Usage:
-  python3 composite_nina_episode.py --episode /tmp/ep02/episode.json --cues /tmp/ep02/cues.json \
-      --frames /tmp/ep02/render/frames --audio /tmp/ep02/master_48k.wav \
-      --out /path/to/ep02_final.mp4 --qa-out /path/to/ep02_qa.jpg
 """
 import argparse
 import json
-import math
 import os
 import subprocess
 import sys
@@ -24,22 +20,29 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1080, 1920, 30
 
-WHITE = (250, 252, 255, 255)
-MUTED = (182, 194, 216, 255)
-YELLOW = (249, 212, 92, 255)
-EMERALD = (92, 232, 168, 255)
-CORAL = (244, 108, 102, 255)
-SOFT_EDGE = (12, 16, 26, 225)
-PILL_BG = (16, 20, 32, 224)
-PILL_BORDER = (220, 228, 244, 160)
-CARD_BG = (18, 23, 38, 232)
-CARD_BORDER = (94, 118, 168, 185)
-BOSS_TAG_BG = (14, 26, 24, 220)
-BOSS_TAG_BORDER = (92, 232, 168, 185)
+# Ultra-Minimal Apple / Linear Monochrome + Single Warm Amber Accent Palette
+CHARCOAL = (20, 21, 26, 242)            # #14151A matte charcoal card surface
+CHARCOAL_SUB = (28, 30, 37, 232)        # #1C1E25 subtle recessed sub-panel
+CHARCOAL_AMBER = (36, 31, 22, 238)      # subtle warm-tinted surface for active amber focus
+HAIRLINE = (255, 255, 255, 36)          # delicate 1.5px Linear-style hairline border
+HAIRLINE_SOFT = (255, 255, 255, 20)     # subtle divider line
+HAIRLINE_ACTIVE = (255, 255, 255, 92)   # crisp active monochrome outline
+WHITE = (250, 251, 253, 255)            # #FAFBFD crisp pure white
+TEXT_MUTED = (146, 152, 166, 255)       # #9298A6 refined neutral gray
+TEXT_DIM = (102, 108, 122, 255)         # #666C7A receded comparison text
+AMBER = (245, 185, 81, 255)             # #F5B951 single signature warm amber accent!
+AMBER_BORDER = (245, 185, 81, 185)
+AMBER_PILL_BG = (245, 185, 81, 28)
+
+SOFT_EDGE = (12, 14, 20, 228)
+EMERALD = (92, 232, 168, 255)           # reserved strictly for Boss speaker micro-badge (matches 3D puck LED)
+BOSS_TAG_BG = (16, 22, 24, 226)
+BOSS_TAG_BORDER = (92, 232, 168, 165)
 
 
 def load_font(size, weight="heavy"):
-    idx = 8 if weight == "heavy" else (2 if weight == "demi" else 0)
+    # Avenir Next.ttc indices on macOS: 0=Bold, 2=DemiBold, 6=Medium, 8=Heavy
+    idx = {"heavy": 8, "bold": 0, "demi": 2, "medium": 6}.get(weight, 8)
     for path, fi in (
         ("/System/Library/Fonts/Avenir Next.ttc", idx),
         ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
@@ -56,13 +59,15 @@ def load_font(size, weight="heavy"):
     return ImageFont.load_default()
 
 
-FONT_HOOK = load_font(36, "heavy")
+FONT_HOOK_KICKER = load_font(21, "demi")
+FONT_HOOK_TITLE = load_font(40, "bold")
 FONT_SUB = load_font(56, "heavy")
 FONT_TAG = load_font(23, "heavy")
-FONT_CARD_BADGE = load_font(26, "heavy")
-FONT_CARD_TITLE = load_font(38, "heavy")
-FONT_CARD_BODY = load_font(30, "demi")
-FONT_CARD_STAT = load_font(54, "heavy")
+FONT_CARD_BADGE = load_font(22, "bold")
+FONT_CARD_TITLE = load_font(36, "bold")
+FONT_CARD_LABEL = load_font(20, "demi")
+FONT_CARD_STAT = load_font(62, "heavy")
+FONT_CARD_NOTE = load_font(26, "medium")
 
 
 def wrap_caption(text, max_chars=24):
@@ -79,93 +84,136 @@ def wrap_caption(text, max_chars=24):
     return lines[:2]
 
 
-def build_hook_pill(text, y=210, alpha=1.0):
+def build_hook_pill(hook_cfg, alpha=1.0):
+    """Editorial Apple/Linear Frame-0 Hook Card: matte charcoal, hairline border,
+    warm amber accent dot + subtle kicker over crisp bold white headline."""
+    text = hook_cfg["text"]
+    kicker = hook_cfg.get("kicker", "UX PSYCHOLOGY").upper()
+    y0 = int(hook_cfg.get("y", 190))
+
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    bb = d.textbbox((0, 0), text, font=FONT_HOOK)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    pw, ph = tw + 80, th + 40
-    x0, y0 = (W - pw) // 2, y
 
+    kbb = d.textbbox((0, 0), kicker, font=FONT_HOOK_KICKER)
+    kw, kh = kbb[2] - kbb[0], kbb[3] - kbb[1]
+    tbb = d.textbbox((0, 0), text, font=FONT_HOOK_TITLE)
+    tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
+
+    pad_x = 46
+    pad_top, pad_bot, gap = 24, 28, 12
+    pw = max(tw, kw + 24) + pad_x * 2
+    ph = pad_top + kh + gap + th + pad_bot
+    x0 = (W - pw) // 2
+
+    # Soft wide cinema ambient shadow
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 8, x0 + pw, y0 + ph + 8], radius=32, fill=(4, 6, 14, 150))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=10))
+    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 12, x0 + pw, y0 + ph + 12], radius=24, fill=(4, 5, 10, 165))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=18))
     ov.alpha_composite(sh)
 
     d = ImageDraw.Draw(ov)
-    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=32, fill=PILL_BG, outline=PILL_BORDER, width=2)
-    d.text((x0 + 40 - bb[0], y0 + 20 - bb[1] - 1), text, font=FONT_HOOK, fill=WHITE)
+    # Matte charcoal container + ultra-crisp 2px hairline border
+    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=24, fill=CHARCOAL, outline=HAIRLINE, width=2)
+    # Subtle warm amber top accent bar (centered, sleek 48px hairline)
+    bar_w = 56
+    d.rounded_rectangle([(W - bar_w) // 2, y0 + 1, (W + bar_w) // 2, y0 + 4], radius=2, fill=AMBER)
+
+    # Centered micro-kicker with tiny warm amber dot
+    dot_r = 4
+    k_total_w = dot_r * 2 + 10 + kw
+    kx0 = (W - k_total_w) // 2
+    ky_mid = y0 + pad_top + kh // 2
+    d.ellipse([kx0, ky_mid - dot_r, kx0 + dot_r * 2, ky_mid + dot_r], fill=AMBER)
+    d.text((kx0 + dot_r * 2 + 10 - kbb[0], y0 + pad_top - kbb[1]), kicker, font=FONT_HOOK_KICKER, fill=AMBER)
+
+    # Crisp bold white editorial headline
+    d.text(((W - tw) // 2 - tbb[0], y0 + pad_top + kh + gap - tbb[1]), text, font=FONT_HOOK_TITLE, fill=WHITE)
+
     if alpha < 0.999:
         ov.putalpha(ov.split()[3].point(lambda v: int(v * alpha)))
     return ov
 
 
 def build_floating_ux_card(card, t):
-    """Render a sleek floating UX visual card cleanly in the top 40% above Nina's head!
-    Supports:
-      - badge: e.g. "COGNITIVE LOAD" / "JAKOB'S LAW"
-      - title: short crisp header
-      - before_label / before_value (coral red) -> after_label / after_value (emerald green)
-      - switch_sec: optional timestamp when Before highlights -> After fix highlights!
-    """
+    """Ultra-Minimal Apple/Linear Editorial Typographic UX Card (matte charcoal #14151A,
+    generous whitespace, big bold stats, single warm amber accent #F5B951)."""
     st, en = float(card["start"]), float(card["end"])
     if not (st <= t <= en):
         return None
     dt, rem = t - st, en - t
     alpha = min(1.0, dt / 0.16) * min(1.0, rem / 0.16)
-    slide_y = int((1.0 - min(1.0, dt / 0.18)) ** 2 * 22)
+    slide_y = int((1.0 - min(1.0, dt / 0.18)) ** 2 * 20)
 
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cw, ch = 900, 390
+    cw, ch = 920, 428
     x0 = (W - cw) // 2
-    y0 = int(card.get("y", 205)) + slide_y
+    y0 = int(card.get("y", 185)) + slide_y
 
-    # Soft shadow
+    # Wide soft ambient drop shadow
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 14, x0 + cw, y0 + ch + 14], radius=28, fill=(2, 4, 12, 165))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=14))
+    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 18, x0 + cw, y0 + ch + 18], radius=28, fill=(2, 3, 8, 180))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=22))
     ov.alpha_composite(sh)
 
     d = ImageDraw.Draw(ov)
-    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=28, fill=CARD_BG, outline=CARD_BORDER, width=3)
+    # Pure matte charcoal card with subtle 2px Linear hairline border
+    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=28, fill=CHARCOAL, outline=HAIRLINE, width=2)
 
-    # Top UX Principle Pill Badge
+    pad = 40
+    # Top sleek amber monochrome pill badge
     badge = card.get("badge", "UX PRINCIPLE").upper()
     bbb = d.textbbox((0, 0), badge, font=FONT_CARD_BADGE)
-    bw, bh = (bbb[2] - bbb[0]) + 36, (bbb[3] - bbb[1]) + 16
-    bx0, by0 = x0 + 34, y0 + 28
-    d.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=bh // 2, fill=(36, 46, 74, 240), outline=YELLOW, width=2)
-    d.text((bx0 + 18 - bbb[0], by0 + 8 - bbb[1] - 1), badge, font=FONT_CARD_BADGE, fill=YELLOW)
+    bw, bh = (bbb[2] - bbb[0]) + 32, (bbb[3] - bbb[1]) + 16
+    bx0, by0 = x0 + pad, y0 + 32
+    d.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=bh // 2, fill=AMBER_PILL_BG, outline=AMBER_BORDER, width=1)
+    d.text((bx0 + 16 - bbb[0], by0 + 8 - bbb[1] - 1), badge, font=FONT_CARD_BADGE, fill=AMBER)
 
-    # Card Title
+    # Clean editorial headline with generous spacing
     title = card.get("title", "")
-    d.text((x0 + 34, by0 + bh + 18), title, font=FONT_CARD_TITLE, fill=WHITE)
+    t_y = by0 + bh + 18
+    d.text((x0 + pad, t_y), title, font=FONT_CARD_TITLE, fill=WHITE)
 
-    # Two-Column Before (Problem) -> After (Fix) animated boxes!
+    # Hairline horizontal divider
+    div_y = t_y + 58
+    d.line([(x0 + pad, div_y), (x0 + cw - pad, div_y)], fill=HAIRLINE_SOFT, width=2)
+
+    # Two-Column Editorial Typographic Comparison (Monochrome -> Single Warm Amber Accent!)
     switch_t = float(card.get("switch_sec", (st + en) * 0.5))
     fix_active = (t >= switch_t)
 
-    box_y = by0 + bh + 84
-    box_h = 182
-    col_w = (cw - 34 * 2 - 26) // 2
+    box_y = div_y + 24
+    box_h = 216
+    gap = 24
+    col_w = (cw - pad * 2 - gap) // 2
 
-    # Left box: BEFORE (Problem)
-    lx0 = x0 + 34
-    l_outline = CORAL if not fix_active else (72, 82, 108, 160)
-    l_fill = (52, 24, 30, 225) if not fix_active else (24, 28, 42, 180)
-    d.rounded_rectangle([lx0, box_y, lx0 + col_w, box_y + box_h], radius=18, fill=l_fill, outline=l_outline, width=3)
-    d.text((lx0 + 22, box_y + 18), card.get("before_label", "BEFORE"), font=FONT_CARD_BADGE, fill=CORAL)
-    d.text((lx0 + 22, box_y + 56), card.get("before_stat", ""), font=FONT_CARD_STAT, fill=WHITE)
-    d.text((lx0 + 22, box_y + 126), card.get("before_note", ""), font=FONT_CARD_BODY, fill=MUTED)
+    # Left Column: BEFORE (crisp white monochrome when active, gently recedes when Fix activates)
+    lx0 = x0 + pad
+    l_fill = CHARCOAL_SUB
+    l_outline = HAIRLINE_ACTIVE if not fix_active else HAIRLINE_SOFT
+    l_label_col = TEXT_MUTED if not fix_active else TEXT_DIM
+    l_stat_col = WHITE if not fix_active else TEXT_DIM
+    l_note_col = TEXT_MUTED if not fix_active else TEXT_DIM
 
-    # Right box: AFTER (Fix)
-    rx0 = lx0 + col_w + 26
-    r_outline = EMERALD if fix_active else (64, 74, 98, 145)
-    r_fill = (18, 52, 42, 232) if fix_active else (22, 26, 40, 145)
-    d.rounded_rectangle([rx0, box_y, rx0 + col_w, box_y + box_h], radius=18, fill=r_fill, outline=r_outline, width=3)
-    d.text((rx0 + 22, box_y + 18), card.get("after_label", "THE FIX"), font=FONT_CARD_BADGE, fill=EMERALD if fix_active else MUTED)
-    d.text((rx0 + 22, box_y + 56), card.get("after_stat", ""), font=FONT_CARD_STAT, fill=WHITE if fix_active else MUTED)
-    d.text((rx0 + 22, box_y + 126), card.get("after_note", ""), font=FONT_CARD_BODY, fill=WHITE if fix_active else MUTED)
+    d.rounded_rectangle([lx0, box_y, lx0 + col_w, box_y + box_h], radius=20, fill=l_fill, outline=l_outline, width=2)
+    d.text((lx0 + 28, box_y + 24), card.get("before_label", "BEFORE").upper(), font=FONT_CARD_LABEL, fill=l_label_col)
+    d.text((lx0 + 28, box_y + 62), card.get("before_stat", ""), font=FONT_CARD_STAT, fill=l_stat_col)
+    d.text((lx0 + 28, box_y + 150), card.get("before_note", ""), font=FONT_CARD_NOTE, fill=l_note_col)
+
+    # Right Column: THE FIX (receded monochrome before switch -> illuminates with single Warm Amber accent!)
+    rx0 = lx0 + col_w + gap
+    r_fill = CHARCOAL_AMBER if fix_active else CHARCOAL_SUB
+    r_outline = AMBER_BORDER if fix_active else HAIRLINE_SOFT
+    r_label_col = AMBER if fix_active else TEXT_DIM
+    r_stat_col = WHITE if fix_active else TEXT_DIM
+    r_note_col = (224, 228, 236, 255) if fix_active else TEXT_DIM
+
+    d.rounded_rectangle([rx0, box_y, rx0 + col_w, box_y + box_h], radius=20, fill=r_fill, outline=r_outline, width=2)
+    # Subtle warm amber corner dot indicator when Fix is active
+    if fix_active:
+        d.ellipse([rx0 + col_w - 34, box_y + 26, rx0 + col_w - 22, box_y + 38], fill=AMBER)
+    d.text((rx0 + 28, box_y + 24), card.get("after_label", "THE FIX").upper(), font=FONT_CARD_LABEL, fill=r_label_col)
+    d.text((rx0 + 28, box_y + 62), card.get("after_stat", ""), font=FONT_CARD_STAT, fill=r_stat_col)
+    d.text((rx0 + 28, box_y + 150), card.get("after_note", ""), font=FONT_CARD_NOTE, fill=r_note_col)
 
     if alpha < 0.999:
         ov.putalpha(ov.split()[3].point(lambda v: int(v * alpha)))
@@ -215,7 +263,7 @@ def build_subtitle_layer(sub, bottom_y=1410):
                     dt.text((cur_x, cur_y - by0), part, font=FONT_SUB, fill=WHITE, stroke_width=4, stroke_fill=SOFT_EDGE)
                     cur_x += dt.textlength(part, font=FONT_SUB)
                 if ip < len(parts) - 1:
-                    dt.text((cur_x, cur_y - by0), hl, font=FONT_SUB, fill=YELLOW, stroke_width=4, stroke_fill=SOFT_EDGE)
+                    dt.text((cur_x, cur_y - by0), hl, font=FONT_SUB, fill=AMBER, stroke_width=4, stroke_fill=SOFT_EDGE)
                     cur_x += dt.textlength(hl, font=FONT_SUB)
         else:
             dt.text((x_start, cur_y - by0), ln, font=FONT_SUB, fill=WHITE, stroke_width=4, stroke_fill=SOFT_EDGE)
@@ -247,16 +295,13 @@ def main():
     ux_cards = ep.get("ux_cards", [])
     sub_layers = []
     for s in subs:
-        # When an above-head UX card is active (nina_cu_explain lowers Nina in frame),
-        # seat captions cleanly over her sweater collar (y=1635) so her face & mouth stay 100% clear!
         mid_t = 0.5 * (float(s["start"]) + float(s["end"]))
         on_card = any(float(c["start"]) <= mid_t <= float(c["end"]) for c in ux_cards)
         sub_layers.append(build_subtitle_layer(s, bottom_y=1635 if on_card else 1410))
 
     hook = ep.get("hook_pill")
-    hook_full = build_hook_pill(hook["text"], int(hook.get("y", 210)), 1.0) if hook else None
+    hook_full = build_hook_pill(hook, 1.0) if hook else None
 
-    # Capture 6 key frames (including both Before & Green Fix states of the UX card!)
     qa_targets = [max(1, min(total_frames, int(total_frames * p))) for p in (0.05, 0.20, 0.37, 0.56, 0.78, 0.92)]
     qa_captures = {}
 
@@ -281,7 +326,7 @@ def main():
             hst, hen = float(hook.get("start", 0.0)), float(hook.get("end", 2.45))
             if hst <= t <= hen:
                 rem = hen - t
-                im.alpha_composite(build_hook_pill(hook["text"], int(hook.get("y", 210)), max(0.0, rem / 0.15)) if rem < 0.15 else hook_full)
+                im.alpha_composite(build_hook_pill(hook, max(0.0, rem / 0.15)) if rem < 0.15 else hook_full)
 
         for card in ux_cards:
             ov = build_floating_ux_card(card, t)
@@ -306,7 +351,7 @@ def main():
         sys.exit(ret)
 
     tw, th = 360, 640
-    sheet = Image.new("RGB", (tw * 3, th * 2), (14, 16, 22))
+    sheet = Image.new("RGB", (tw * 3, th * 2), (14, 15, 20))
     for idx, fr in enumerate(qa_targets):
         if fr in qa_captures:
             sheet.paste(qa_captures[fr].resize((tw, th), Image.Resampling.LANCZOS), ((idx % 3) * tw, (idx // 3) * th))

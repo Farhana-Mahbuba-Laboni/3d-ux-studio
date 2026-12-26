@@ -7,6 +7,7 @@
   "lighting_mood": "twilight",
   "monitor_ui_png": "./assets/ep01_8plans_screen.png",
   "hook_pill": {
+    "kicker": "EP 01  ·  UX PSYCHOLOGY",
     "text": "Why more options kill sales.",
     "start": 0.0,
     "end": 2.6
