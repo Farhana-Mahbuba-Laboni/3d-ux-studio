@@ -1,0 +1,29 @@
+# Generated media, audio, and frame caches
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.m4a
+*.aac
+frames/
+render/
+render_*/
+output/
+tmp/
+/tmp/
+
+# Personal character rigs, Blender scene binaries & third-party licensed mocap
+*.blend
+*.blend1
+*.vrm
+*.fbx
+*.glb
+*.gltf
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.env

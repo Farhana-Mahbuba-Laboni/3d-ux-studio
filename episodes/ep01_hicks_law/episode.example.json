@@ -1,0 +1,143 @@
+{
+  "audio_path": "./assets/ep01_voice.mp3",
+  "ambience_path": "./assets/office_twilight_ambience.mp3",
+  "ambience_db": -28.0,
+  "lead_in_sec": 0.30,
+  "tail_pad_sec": 0.55,
+  "lighting_mood": "twilight",
+  "monitor_ui_png": "./assets/ep01_8plans_screen.png",
+  "hook_pill": {
+    "text": "Why more options kill sales.",
+    "start": 0.0,
+    "end": 2.6
+  },
+  "dialogue": [
+    {
+      "start": 0.00, "end": 2.25, "speaker": "Boss",
+      "text": "Nina, we added eight pricing plans last week",
+      "lines": ["Nina, we added EIGHT", "pricing plans last week"],
+      "hl": "EIGHT"
+    },
+    {
+      "start": 2.26, "end": 3.88, "speaker": "Boss",
+      "text": "and sign-ups just dropped.",
+      "lines": ["and sign-ups just dropped."]
+    },
+    {
+      "start": 4.20, "end": 4.98, "speaker": "Boss",
+      "text": "What's going on?",
+      "lines": ["What's going on?"]
+    },
+    {
+      "start": 5.25, "end": 5.82, "speaker": "Nina",
+      "text": "Eight?",
+      "lines": ["Eight?"]
+    },
+    {
+      "start": 6.16, "end": 7.36, "speaker": "Nina",
+      "text": "Isn't that a bit much?",
+      "lines": ["Isn't that a bit much?"]
+    },
+    {
+      "start": 7.68, "end": 9.98, "speaker": "Boss",
+      "text": "I figured more options meant more customers.",
+      "lines": ["I figured more options", "meant more customers."]
+    },
+    {
+      "start": 10.30, "end": 11.65, "speaker": "Nina",
+      "text": "Usually the opposite.",
+      "lines": ["Usually the opposite."]
+    },
+    {
+      "start": 12.00, "end": 14.16, "speaker": "Nina",
+      "text": "Too many choices just make people freeze.",
+      "lines": ["Too many choices just", "make people FREEZE."],
+      "hl": "FREEZE."
+    },
+    {
+      "start": 14.50, "end": 15.22, "speaker": "Boss",
+      "text": "Seriously?",
+      "lines": ["Seriously?"]
+    },
+    {
+      "start": 15.56, "end": 17.38, "speaker": "Nina",
+      "text": "Yeah, it's called Hick's Law.",
+      "lines": ["Yeah, it's called", "HICK'S LAW."],
+      "hl": "HICK'S LAW."
+    },
+    {
+      "start": 17.90, "end": 20.85, "speaker": "Nina",
+      "text": "Give people too many options, and it's just harder to pick.",
+      "lines": ["Give people too many options,", "and it's harder to pick."]
+    },
+    {
+      "start": 21.18, "end": 22.34, "speaker": "Boss",
+      "text": "So what do we do?",
+      "lines": ["So what do we do?"]
+    },
+    {
+      "start": 22.60, "end": 25.32, "speaker": "Nina",
+      "text": "Drop it to three and highlight one as the main pick.",
+      "lines": ["Drop it to THREE and highlight", "one as the main pick."],
+      "hl": "THREE"
+    },
+    {
+      "start": 25.84, "end": 28.54, "speaker": "Boss",
+      "text": "Honestly, I couldn't even decide between the eight.",
+      "lines": ["Honestly... I couldn't even", "decide between the eight."]
+    },
+    {
+      "start": 28.86, "end": 29.76, "speaker": "Nina",
+      "text": "Exactly.",
+      "lines": ["Exactly."]
+    }
+  ],
+  "moods": [
+    { "start_sec": 0.0,  "mood": "working_focused",    "blend_frames": 1 },
+    { "start_sec": 5.1,  "mood": "bracing_suspicious", "blend_frames": 12 },
+    { "start_sec": 10.2, "mood": "working_focused",    "blend_frames": 14 },
+    { "start_sec": 22.6, "mood": "relieved_happy",     "blend_frames": 14 }
+  ],
+  "shots": [
+    { "start_sec": 0.00,  "cam": "boss_speaker",    "posture": "typing", "look": "speaker" },
+    { "start_sec": 5.35,  "cam": "nina_cu",         "posture": "idle",   "look": "speaker", "head_roll": 3.5 },
+    { "start_sec": 7.80,  "cam": "ots_monitor",     "posture": "idle",   "look": "monitor" },
+    { "start_sec": 10.40, "cam": "boss_speaker",    "posture": "idle",   "look": "speaker", "rack_to_nina": [10.65, 14.55] },
+    { "start_sec": 15.65, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera" },
+    { "start_sec": 21.35, "cam": "office_wide",     "posture": "idle",   "look": "speaker" },
+    { "start_sec": 22.75, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera" },
+    { "start_sec": 25.65, "cam": "boss_speaker",    "posture": "idle",   "look": "speaker" },
+    { "start_sec": 28.95, "cam": "nina_cu",         "posture": "idle",   "look": "camera",  "head_roll": 2.5 }
+  ],
+  "ux_cards": [
+    {
+      "start": 15.80,
+      "end": 21.30,
+      "switch_sec": 99.0,
+      "y": 195,
+      "badge": "HICK'S LAW",
+      "title": "More choices = slower decisions",
+      "before_label": "BEFORE",
+      "before_stat": "8 Plans",
+      "before_note": "Decision paralysis",
+      "after_label": "THE FIX",
+      "after_stat": "3 Plans",
+      "after_note": "1 clear main pick"
+    },
+    {
+      "start": 22.75,
+      "end": 25.65,
+      "switch_sec": 22.75,
+      "y": 195,
+      "badge": "HICK'S LAW",
+      "title": "Simplify to boost sign-ups",
+      "before_label": "BEFORE",
+      "before_stat": "8 Plans",
+      "before_note": "Decision paralysis",
+      "after_label": "THE FIX",
+      "after_stat": "3 Plans",
+      "after_note": "1 clear main pick"
+    }
+  ],
+  "slow_blink_sec": 26.8
+}

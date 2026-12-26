@@ -1,0 +1,585 @@
+"""Permanent 1-Command Declarative Blender Episode Engine for Nina 3D UX Shorts.
+
+Driven by a tiny ~30-line episode.json (zero 450-line script rewrites per episode!).
+Bakes in every production lock automatically:
+  - Uses permanently locked assets/nina_ux_office.blend (smooth mouse, AO contact shadows,
+    merged keycaps, bouncing 3-bar emerald speaker EQ, unified monitor+desk staging)
+  - Upgraded vrm_mood_engine.py: wide-open mobile phoneme visemes, persistent gradual VRoid
+    emotions, subtle 12-15 deg upper-torso turn toward Boss speaker, cubic head easing,
+    real eye-line locks, continuous breathing, ponytail secondary physics
+  - 5 locked cinema cameras:
+      * boss_speaker    (supports continuous Rack Focus to Nina's face via `rack_focus`!)
+      * ots_monitor     (Over-the-Shoulder showing custom `monitor_ui_png`!)
+      * nina_cu         (standard balanced cinema close-up)
+      * nina_cu_explain (tilted slightly up: Nina in lower 55%, top 40% open for floating UX cards!)
+      * office_wide     (unified 30mm desk shot showing monitor + speaker + lamp together)
+  - Strict cut-boundary posture switches (`typing` / `idle` — zero mid-shot desk clipping!)
+  - Optional 1-click `lighting_mood`: "twilight" (default), "morning", or "rainy"
+  - Cool-Laptop Fast Render defaults (75% 810x1440 JPEG q=95, 6 samples, use_fast_gi=False)
+  - Supports `--stills` (6-panel QA gate), `--video` (full ~4.5m render), and `--patch S:E` (~45s)!
+
+Usage:
+  Blender -b --python render_nina_episode.py -- --episode /tmp/ep02/episode.json --cues /tmp/ep02/cues.json --out-dir /tmp/ep02/render [--stills | --video | --patch 105:130,325:405]
+"""
+import argparse
+import bpy
+import json
+import math
+import os
+import sys
+from mathutils import Vector, Quaternion, Euler
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+ASSET_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "assets")
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from vrm_mood_engine import (
+    align_dialogue_visemes,
+    bake_mood_and_lipsync,
+    parse_tone_to_mood,
+    eval_smooth_keyframes,
+    eval_torso_turn,
+    bake_eyes_breathing_and_hair_physics,
+    add_living_camera_drift,
+)
+
+# Parse args after `--`
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ap = argparse.ArgumentParser()
+ap.add_argument("--episode", required=True)
+ap.add_argument("--cues", required=True)
+ap.add_argument("--out-dir", required=True)
+ap.add_argument("--stills", action="store_true")
+ap.add_argument("--video", action="store_true")
+ap.add_argument("--patch", default="", help="Comma-separated frame ranges e.g. 105:130,325:405")
+args = ap.parse_args(argv)
+
+MODE = "patch" if args.patch else ("video" if args.video else "stills")
+os.makedirs(args.out_dir, exist_ok=True)
+
+with open(args.episode, "r") as f:
+    ep = json.load(f)
+with open(args.cues, "r") as f:
+    cues = json.load(f)
+
+FPS = int(cues["fps"])
+TOTAL_FRAMES = int(cues["total_frames"])
+BOSS_LED = cues["boss_led_frames"]
+RAW_NINA_LIP = cues["nina_lipsync"]
+SUBS = cues["subtitles"]
+NINA_DIALOGUE = [s for s in SUBS if s["speaker"].lower() != "boss"]
+NINA_LIP, SPEECH_ENERGY = align_dialogue_visemes(TOTAL_FRAMES, FPS, RAW_NINA_LIP, NINA_DIALOGUE)
+
+BLEND_IN = ep.get("blend_set", os.path.join(ASSET_DIR, "nina_ux_office.blend"))
+MIXAMO_DIR = ep.get("mixamo_dir", "/Users/farhanamahbuba/Downloads/3d style")
+TYPING_FBX = ep.get("typing_fbx", os.path.join(MIXAMO_DIR, "Typing.fbx"))
+IDLE_FBX = ep.get("idle_fbx", os.path.join(MIXAMO_DIR, "Sitting Idle.fbx"))
+if not os.path.exists(TYPING_FBX):
+    TYPING_FBX = "/tmp/nina_pilot/Typing.fbx"
+if not os.path.exists(IDLE_FBX):
+    IDLE_FBX = "/tmp/nina_pilot/Sitting Idle.fbx"
+
+# ---------------------------------------------------------------------------
+# 1. Open Locked Office Set + Optional Custom Monitor UI + Lighting Mood
+# ---------------------------------------------------------------------------
+bpy.ops.wm.open_mainfile(filepath=BLEND_IN)
+scene = bpy.context.scene
+scene.render.engine = 'BLENDER_EEVEE'
+scene.render.resolution_x = 1080
+scene.render.resolution_y = 1920
+scene.render.resolution_percentage = 100 if MODE == "stills" else int(ep.get("render_scale_pct", 75))
+scene.render.fps = FPS
+scene.frame_start = 1
+scene.frame_end = TOTAL_FRAMES
+if hasattr(scene.eevee, "taa_render_samples"):
+    scene.eevee.taa_render_samples = 10 if MODE == "stills" else int(ep.get("samples", 6))
+if hasattr(scene.eevee, "use_fast_gi"):
+    scene.eevee.use_fast_gi = False
+
+# Optional custom Monitor UI screenshot swap (e.g. cluttered checkout / broken dashboard)
+custom_mon = ep.get("monitor_ui_png")
+if custom_mon and os.path.exists(custom_mon):
+    mat_scr = bpy.data.materials.get("Monitor_UX_Screen")
+    if mat_scr and mat_scr.use_nodes:
+        tex = next((n for n in mat_scr.node_tree.nodes if n.type == 'TEX_IMAGE'), None)
+        if tex:
+            img = bpy.data.images.load(custom_mon, check_existing=True)
+            img.pack()
+            tex.image = img
+
+# Optional 1-click Lighting Mood ("twilight" default, "morning", "rainy")
+l_mood = ep.get("lighting_mood", "twilight").lower()
+if l_mood == "morning":
+    for ln, en, col in (
+        ("Light_TwilightWin", 58.0, (1.0, 0.94, 0.84)),
+        ("Light_WarmKey", 10.5, (1.0, 0.96, 0.90)),
+        ("Light_ArchLamp", 10.0, (1.0, 0.88, 0.72)),
+    ):
+        lo = bpy.data.objects.get(ln)
+        if lo and lo.data:
+            lo.data.energy = en
+            lo.data.color = col
+    scene.view_settings.exposure = -0.05
+elif l_mood == "rainy":
+    for ln, en, col in (
+        ("Light_TwilightWin", 30.0, (0.58, 0.72, 0.95)),
+        ("Light_WarmKey", 6.5, (0.85, 0.90, 1.0)),
+        ("Light_ArchLamp", 26.0, (1.0, 0.78, 0.52)),
+    ):
+        lo = bpy.data.objects.get(ln)
+        if lo and lo.data:
+            lo.data.energy = en
+            lo.data.color = col
+    scene.view_settings.exposure = -0.22
+
+nina_arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+face_mesh = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name == 'Face')
+
+nina_arm.rotation_mode = 'XYZ'
+nina_base_rot = nina_arm.rotation_euler.copy()
+for pb in nina_arm.pose.bones:
+    pb.rotation_mode = 'QUATERNION'
+    pb.rotation_quaternion = Quaternion((1, 0, 0, 0))
+    pb.location = Vector((0, 0, 0))
+bpy.context.view_layer.update()
+
+BONE_MAP = [
+    ("mixamorig:Hips", "J_Bip_C_Hips"),
+    ("mixamorig:Spine", "J_Bip_C_Spine"),
+    ("mixamorig:Spine1", "J_Bip_C_Chest"),
+    ("mixamorig:Spine2", "J_Bip_C_UpperChest"),
+    ("mixamorig:Neck", "J_Bip_C_Neck"),
+    ("mixamorig:Head", "J_Bip_C_Head"),
+    ("mixamorig:LeftUpLeg", "J_Bip_L_UpperLeg"),
+    ("mixamorig:LeftLeg", "J_Bip_L_LowerLeg"),
+    ("mixamorig:LeftFoot", "J_Bip_L_Foot"),
+    ("mixamorig:RightUpLeg", "J_Bip_R_UpperLeg"),
+    ("mixamorig:RightLeg", "J_Bip_R_LowerLeg"),
+    ("mixamorig:RightFoot", "J_Bip_R_Foot"),
+    ("mixamorig:LeftShoulder", "J_Bip_L_Shoulder"),
+    ("mixamorig:LeftArm", "J_Bip_L_UpperArm"),
+    ("mixamorig:LeftForeArm", "J_Bip_L_LowerArm"),
+    ("mixamorig:LeftHand", "J_Bip_L_Hand"),
+    ("mixamorig:RightShoulder", "J_Bip_R_Shoulder"),
+    ("mixamorig:RightArm", "J_Bip_R_UpperArm"),
+    ("mixamorig:RightForeArm", "J_Bip_R_LowerArm"),
+    ("mixamorig:RightHand", "J_Bip_R_Hand"),
+]
+for side_m, side_v in (("Left", "L"), ("Right", "R")):
+    for fm, fv in (("Thumb", "Thumb"), ("Index", "Index"), ("Middle", "Middle"),
+                   ("Ring", "Ring"), ("Pinky", "Little")):
+        for seg in (1, 2, 3):
+            BONE_MAP.append((f"mixamorig:{side_m}Hand{fm}{seg}", f"J_Bip_{side_v}_{fv}{seg}"))
+
+nina_world_rot = nina_arm.matrix_world.to_3x3().normalized()
+nina_rest_world, nina_rest_local_rel = {}, {}
+for _, v_name in BONE_MAP:
+    db = nina_arm.data.bones.get(v_name)
+    if not db:
+        continue
+    rw = (nina_world_rot @ db.matrix_local.to_3x3()).normalized()
+    nina_rest_world[v_name] = rw
+    prw = (nina_world_rot @ db.parent.matrix_local.to_3x3()).normalized() if db.parent else nina_world_rot
+    nina_rest_local_rel[v_name] = (prw.inverted() @ rw).normalized()
+
+
+def sample_mixamo_clip(fbx_path, sample_frames):
+    existing = set(bpy.data.objects.keys())
+    bpy.ops.import_scene.fbx(filepath=fbx_path)
+    new_objs = [bpy.data.objects[k] for k in bpy.data.objects.keys() if k not in existing]
+    m_arm = next(o for o in new_objs if o.type == 'ARMATURE')
+    m_arm.rotation_mode = 'XYZ'
+    m_arm.rotation_euler = (m_arm.rotation_euler.x, 0.0, nina_base_rot.z)
+    bpy.context.view_layer.update()
+
+    m_world_rot = m_arm.matrix_world.to_3x3().normalized()
+    m_rest_world = {
+        m_name: (m_world_rot @ m_arm.data.bones[m_name].matrix_local.to_3x3()).normalized()
+        for m_name, _ in BONE_MAP if m_name in m_arm.data.bones
+    }
+    act = m_arm.animation_data.action if m_arm.animation_data else None
+    f_min, f_max = (int(act.frame_range[0]), int(act.frame_range[1])) if act else (1, 1)
+    span = max(1, f_max - f_min)
+
+    clip_deltas = {}
+    for f_req in sample_frames:
+        scene.frame_set(f_min + ((f_req - 1) % span))
+        bpy.context.view_layer.update()
+        frame_d = {}
+        for m_name, v_name in BONE_MAP:
+            pb = m_arm.pose.bones.get(m_name)
+            if pb and m_name in m_rest_world:
+                m_anim_w = (m_arm.matrix_world @ pb.matrix).to_3x3().normalized()
+                frame_d[v_name] = (m_anim_w @ m_rest_world[m_name].inverted()).normalized()
+        clip_deltas[f_req] = frame_d
+
+    for o in new_objs:
+        bpy.data.objects.remove(o, do_unlink=True)
+    if act and act.users == 0:
+        bpy.data.actions.remove(act)
+    bpy.context.view_layer.update()
+    return clip_deltas
+
+
+# ---------------------------------------------------------------------------
+# 2. Parse Declarative Shots, Postures, Look Targets & Subtle Torso Turns!
+# ---------------------------------------------------------------------------
+shots = ep["shots"]  # [{start_sec, cam, posture("typing"|"idle"), look("monitor"|"speaker"|"camera"|"ceiling"), rack_focus_sec?}]
+cut_frames = sorted(set([max(1, int(round(s["start_sec"] * FPS)) + 1) for s in shots] + [1]))
+STEP = 3
+SAMPLE_FRAMES = sorted(set(
+    list(range(1, TOTAL_FRAMES + 1, STEP))
+    + cut_frames
+    + [max(1, f - 1) for f in cut_frames]
+    + [TOTAL_FRAMES]
+))
+
+typing_deltas = sample_mixamo_clip(TYPING_FBX, SAMPLE_FRAMES)
+idle_deltas = sample_mixamo_clip(IDLE_FBX, SAMPLE_FRAMES)
+
+# Look target presets: (head_pitch, head_yaw, head_roll), (eye_pitch, eye_yaw), torso_yaw_deg
+# Positive torso_yaw/head_yaw turns subtly toward Boss speakerphone (+X, viewer's right)!
+LOOK_PRESETS = {
+    "monitor": ((4.5,  10.0,  0.0), (3.0,  6.0),  -3.0),
+    "speaker": ((2.0, -11.0,  1.5), (4.5, -7.0), +12.5),  # natural 12.5 deg torso lean toward speaker!
+    "camera":  ((1.0,   4.0,  0.0), (-1.5, 2.0),  +3.0),  # dead-center lens lock!
+    "ceiling": ((-9.0,  0.0,  1.5), (-7.0, 0.0),  +4.0),  # tired sigh glance up!
+}
+
+# Build smooth head, eye, and subtle upper-torso keyframes automatically from dialogue + shots!
+head_kfs, eye_kfs, torso_kfs = [], [], []
+for idx, s in enumerate(shots):
+    sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
+    lk = s.get("look", "speaker")
+    h_e, e_e, t_y = LOOK_PRESETS.get(lk, LOOK_PRESETS["speaker"])
+    # Optional custom tilt override
+    if "head_roll" in s:
+        h_e = (h_e[0], h_e[1], float(s["head_roll"]))
+    head_kfs.append((sf, h_e))
+    eye_kfs.append((max(1, sf - 3), e_e))  # eyes lead head turn naturally by 3 frames!
+    torso_kfs.append((sf, t_y))
+head_kfs.append((TOTAL_FRAMES, head_kfs[-1][1]))
+eye_kfs.append((TOTAL_FRAMES, eye_kfs[-1][1]))
+torso_kfs.append((TOTAL_FRAMES, torso_kfs[-1][1]))
+
+
+def posture_for_frame(fr):
+    active = shots[0]
+    for s in shots:
+        sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
+        if sf <= fr:
+            active = s
+        else:
+            break
+    return active.get("posture", "idle")
+
+
+def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
+    t = frame / float(FPS)
+    sp_e = SPEECH_ENERGY[min(frame - 1, len(SPEECH_ENERGY) - 1)]
+    head_e = eval_smooth_keyframes(frame, head_kfs)
+    # Keep torso square to keyboard while typing so fingers never swing off keycaps!
+    torso_yaw = 0.0 if is_typing else eval_torso_turn(frame, torso_kfs)
+
+    breath = math.sin(t * 1.65)
+    sway = math.sin(t * 0.72)
+    talk_nod = (1.8 * sp_e * math.sin(t * 11.5)) if sp_e > 0.15 else 0.0
+    talk_tilt = (1.1 * sp_e * math.cos(t * 7.2)) if sp_e > 0.15 else 0.0
+
+    solved_world = {}
+    for _, v_name in BONE_MAP:
+        pb = nina_arm.pose.bones.get(v_name)
+        db = nina_arm.data.bones.get(v_name)
+        if not pb or not db or v_name not in delta_map:
+            continue
+        delta_w = delta_map[v_name]
+        if v_name == "J_Bip_C_Hips":
+            delta_w = Quaternion((1, 0, 0, 0)).slerp(delta_w.to_quaternion(), 0.30).to_matrix()
+        target_w = (delta_w @ nina_rest_world[v_name]).normalized()
+
+        if db.parent and db.parent.name in solved_world:
+            parent_w = solved_world[db.parent.name]
+        elif db.parent:
+            parent_w = (nina_world_rot @ db.parent.matrix_local.to_3x3()).normalized()
+        else:
+            parent_w = nina_world_rot
+
+        rest_under_parent = (parent_w @ nina_rest_local_rel[v_name]).normalized()
+        local_q = (rest_under_parent.inverted() @ target_w).to_quaternion().normalized()
+
+        # Subtle natural 12-15 deg upper-torso turn distributed across Spine -> Chest -> UpperChest!
+        if v_name == "J_Bip_C_Spine":
+            local_q = (local_q @ Euler((0.0, math.radians(-torso_yaw * 0.25), 0.0), 'XYZ').to_quaternion()).normalized()
+        elif v_name == "J_Bip_C_Chest":
+            local_q = (local_q @ Euler((0.0, math.radians(-torso_yaw * 0.40), 0.0), 'XYZ').to_quaternion()).normalized()
+        elif v_name == "J_Bip_C_UpperChest":
+            br_q = Euler((math.radians(breath * 1.6), math.radians(-torso_yaw * 0.35 + sway * 1.1), 0.0), 'XYZ').to_quaternion()
+            local_q = (local_q @ br_q).normalized()
+        elif v_name in ("J_Bip_L_Shoulder", "J_Bip_R_Shoulder"):
+            sgn = 1.0 if "_L_" in v_name else -1.0
+            local_q = (local_q @ Euler((0.0, 0.0, math.radians(sgn * breath * 1.2)), 'XYZ').to_quaternion()).normalized()
+        elif v_name == "J_Bip_C_Head":
+            local_q = Quaternion((1, 0, 0, 0)).slerp(local_q, 0.32)
+            add_q = Euler(
+                (math.radians(head_e[0] + talk_nod + breath * 0.6),
+                 math.radians(head_e[1] + sway * 0.8),
+                 math.radians(head_e[2] + talk_tilt)), 'XYZ'
+            ).to_quaternion()
+            local_q = (local_q @ add_q).normalized()
+
+        pb.rotation_quaternion = local_q
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+        solved_world[v_name] = (rest_under_parent @ local_q.to_matrix()).normalized()
+
+
+for fr in SAMPLE_FRAMES:
+    p = posture_for_frame(fr)
+    is_t = (p == "typing")
+    solve_and_keyframe_nina(fr, typing_deltas[fr] if is_t else idle_deltas[fr], is_typing=is_t)
+
+bake_eyes_breathing_and_hair_physics(
+    nina_arm=nina_arm, total_frames=TOTAL_FRAMES, fps=FPS,
+    head_keyframes=head_kfs, eye_keyframes=eye_kfs, speech_energy=SPEECH_ENERGY, step=2,
+)
+
+# Grounded seating & keyboard check
+scene.frame_set(15)
+bpy.context.view_layer.update()
+l_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_L_Middle2'].tail
+r_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_R_Middle2'].tail
+tips_mid = (l_tip + r_tip) * 0.5
+if posture_for_frame(15) == "typing":
+    dz_nina = max(-0.03, min(0.035, 0.785 - tips_mid.z))
+    nina_arm.location.z += dz_nina
+    bpy.context.view_layer.update()
+    l_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_L_Middle2'].tail
+    r_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_R_Middle2'].tail
+    tips_mid = (l_tip + r_tip) * 0.5
+    kb_pivot = bpy.data.objects.get("Keyboard_Pivot")
+    if kb_pivot:
+        # Center keycaps directly under fingertips (+Y is toward Nina, so +0.014 keeps all 10 fingers ON keys!)
+        kb_pivot.location = Vector((tips_mid.x, tips_mid.y + 0.014, 0.746))
+
+scene.frame_set(min(TOTAL_FRAMES, 60))
+bpy.context.view_layer.update()
+eyes_mid = (
+    (nina_arm.matrix_world @ nina_arm.pose.bones['J_Adj_L_FaceEye'].head) +
+    (nina_arm.matrix_world @ nina_arm.pose.bones['J_Adj_R_FaceEye'].head)
+) * 0.5
+focus_empty = bpy.data.objects.get("Focus_Nina_Eyes")
+if focus_empty:
+    focus_empty.location = eyes_mid
+
+# ---------------------------------------------------------------------------
+# 3. Animate Boss Speakerphone LED + Live Bouncing 3-Bar Equalizer
+# ---------------------------------------------------------------------------
+m_led = bpy.data.materials.get("Boss_Speaker_LED")
+led_em_node = next((n for n in m_led.node_tree.nodes if n.type == 'EMISSION'), None) if (m_led and m_led.use_nodes) else None
+l_spk = bpy.data.objects.get("Light_BossSpeakerLED")
+eq_bars = [bpy.data.objects.get(f"BossSpeaker_EQ_{i}") for i in range(3)]
+
+for fr in range(1, TOTAL_FRAMES + 1):
+    raw_v = BOSS_LED[min(fr - 1, len(BOSS_LED) - 1)]
+    is_active = raw_v > 0.12
+    if led_em_node:
+        led_em_node.inputs["Strength"].default_value = (0.30 + (raw_v ** 1.25) * 3.10) if is_active else 0.04
+        led_em_node.inputs["Strength"].keyframe_insert(data_path="default_value", frame=fr)
+    if l_spk and l_spk.data:
+        l_spk.data.energy = (0.15 + (raw_v ** 1.25) * 2.60) if is_active else 0.02
+        l_spk.data.keyframe_insert(data_path="energy", frame=fr)
+    for bi, bar in enumerate(eq_bars):
+        if not bar:
+            continue
+        if is_active:
+            wave = 0.55 + 0.45 * abs(math.sin(fr * (0.55 + bi * 0.23) + bi * 1.4))
+            sz = max(0.12, min(1.35, raw_v * wave * (0.78, 1.15, 0.85)[bi]))
+        else:
+            sz = 0.015
+        bar.scale = Vector((1.0, 1.0, sz))
+        bar.keyframe_insert(data_path="scale", frame=fr)
+
+# ---------------------------------------------------------------------------
+# 4. Auto-Build Persistent Mood Timeline from episode.json + Natural Off-Beat Blinks
+# ---------------------------------------------------------------------------
+mood_events = []
+if ep.get("moods"):
+    for m in ep["moods"]:
+        mf = max(1, int(round(float(m["start_sec"]) * FPS)) + 1)
+        mood_events.append((mf, parse_tone_to_mood(m["mood"], m["mood"]), int(m.get("blend_frames", 12))))
+else:
+    mood_events.append((1, "working_focused", 1))
+    for sub in SUBS:
+        if sub.get("mood"):
+            mf = max(1, int(round(float(sub["start"]) * FPS)) - 4)
+            mood_events.append((mf, parse_tone_to_mood(sub["mood"]), 12))
+
+# Irregular natural off-beat blinks every ~1.8-2.4s across episode
+blink_events = []
+bf = 36
+while bf < TOTAL_FRAMES - 12:
+    blink_events.append((bf, 2))
+    bf += 58 + ((bf * 17) % 24)
+if ep.get("slow_blink_sec"):
+    blink_events.append((int(round(float(ep["slow_blink_sec"]) * FPS)), 6))
+
+bake_mood_and_lipsync(
+    face_mesh=face_mesh, total_frames=TOTAL_FRAMES,
+    mood_events=mood_events, lipsync_frames=NINA_LIP,
+    blink_events=blink_events, speech_energy=SPEECH_ENERGY,
+    default_transition_frames=12,
+)
+
+# ---------------------------------------------------------------------------
+# 5. Setup All 5 Locked Cinema Cameras (Including nina_cu_explain for Above-Head UX Cards!)
+# ---------------------------------------------------------------------------
+def point_at(obj, target_vec):
+    obj.rotation_euler = (Vector(target_vec) - obj.location).to_track_quat('-Z', 'Y').to_euler()
+
+def ensure_cam(name):
+    c = bpy.data.objects.get(name)
+    if not c:
+        c = bpy.data.objects.new(name, bpy.data.cameras.new(name))
+        scene.collection.objects.link(c)
+    return c
+
+spk_obj = bpy.data.objects["BossSpeaker_Base"]
+spk_pos = spk_obj.location
+mon_scr = bpy.data.objects["Monitor_Screen"]
+
+c_boss = ensure_cam("Cam_BossSpeaker_CU")
+c_ots = ensure_cam("Cam_OTS_Monitor")
+c_wide = ensure_cam("Cam_Office_Wide")
+c_cu = ensure_cam("Cam_Nina_CU")
+c_exp = ensure_cam("Cam_Nina_CU_Explain")
+
+boss_base = (spk_pos.x + 0.19, spk_pos.y - 0.54, spk_pos.z + 0.21)
+c_boss.location = Vector(boss_base)
+c_boss.data.lens = 46.0
+c_boss.data.dof.use_dof = True
+c_boss.data.dof.focus_object = None
+c_boss.data.dof.aperture_fstop = 2.4
+point_at(c_boss, (spk_pos.x - 0.11, spk_pos.y + 0.10, spk_pos.z + 0.14))
+
+ots_base = (0.44, 0.42, 1.45)
+c_ots.location = Vector(ots_base)
+c_ots.data.lens = 35.0
+c_ots.data.dof.use_dof = True
+c_ots.data.dof.focus_object = mon_scr
+c_ots.data.dof.aperture_fstop = 4.5
+point_at(c_ots, (-0.33, -0.68, 1.03))
+
+wide_base = (0.72, -2.14, 1.35)
+c_wide.location = Vector(wide_base)
+c_wide.data.lens = 30.0
+c_wide.data.dof.use_dof = True
+c_wide.data.dof.focus_object = focus_empty
+c_wide.data.dof.aperture_fstop = 5.6
+point_at(c_wide, (eyes_mid.x + 0.05, eyes_mid.y - 0.16, eyes_mid.z - 0.16))
+
+cu_base = (0.16, -1.16, eyes_mid.z - 0.03)
+c_cu.location = Vector(cu_base)
+c_cu.data.lens = 56.0
+c_cu.data.dof.use_dof = True
+c_cu.data.dof.focus_object = focus_empty
+c_cu.data.dof.aperture_fstop = 3.5
+point_at(c_cu, (eyes_mid.x + 0.01, eyes_mid.y, eyes_mid.z - 0.055))
+
+# NEW UX Detective Camera: Nina sits cleanly in lower 55%, leaving top 40% dark twilight open for floating UX cards!
+exp_base = (0.18, -1.32, eyes_mid.z + 0.04)
+c_exp.location = Vector(exp_base)
+c_exp.data.lens = 48.0
+c_exp.data.dof.use_dof = True
+c_exp.data.dof.focus_object = focus_empty
+c_exp.data.dof.aperture_fstop = 3.8
+point_at(c_exp, (eyes_mid.x + 0.01, eyes_mid.y, eyes_mid.z + 0.13))
+
+CAM_MAP = {
+    "boss_speaker": (c_boss, boss_base, (-0.025, 0.050, -0.010)),
+    "ots_monitor":  (c_ots,  ots_base,  (-0.035, -0.055, -0.008)),
+    "office_wide":  (c_wide, wide_base, (-0.035, 0.070, -0.010)),
+    "nina_cu":      (c_cu,   cu_base,   (-0.018, 0.060,  0.003)),
+    "nina_cu_explain": (c_exp, exp_base, (-0.015, 0.045, 0.002)),
+}
+
+# Build timeline markers + living camera drift + optional Rack Focus keyframes automatically!
+scene.timeline_markers.clear()
+drift_buckets = {k: [] for k in CAM_MAP}
+dist_spk = (Vector(boss_base) - spk_pos).length
+dist_nina = (Vector(boss_base) - eyes_mid).length
+
+def kf_boss_dof(fr, dist):
+    c_boss.data.dof.focus_distance = dist
+    c_boss.data.dof.keyframe_insert(data_path="focus_distance", frame=fr)
+
+kf_boss_dof(1, dist_spk)
+for i, s in enumerate(shots):
+    sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
+    ef = (int(round(shots[i + 1]["start_sec"] * FPS)) if i + 1 < len(shots) else TOTAL_FRAMES)
+    cname = s["cam"]
+    cam_obj, base_xyz, delta_xyz = CAM_MAP[cname]
+    scene.timeline_markers.new(f"Cut_{sf}", frame=sf).camera = cam_obj
+    drift_buckets[cname].append((sf, max(sf + 1, ef), base_xyz, delta_xyz))
+
+    # Optional Rack Focus on boss_speaker shots: {"rack_to_nina": [start_s, end_s]}
+    if cname == "boss_speaker":
+        kf_boss_dof(sf, dist_spk)
+        if s.get("rack_to_nina"):
+            rs, re = s["rack_to_nina"]
+            rf0 = int(round(rs * FPS))
+            rf1 = int(round(re * FPS))
+            kf_boss_dof(max(sf, rf0 - 10), dist_spk - 0.02)
+            kf_boss_dof(rf0, dist_nina)
+            kf_boss_dof(rf1, dist_nina - 0.02)
+            kf_boss_dof(min(ef, rf1 + 12), dist_spk - 0.03)
+        kf_boss_dof(ef, dist_spk - 0.05)
+
+for cname, ranges in drift_buckets.items():
+    if ranges:
+        add_living_camera_drift(CAM_MAP[cname][0], ranges)
+
+blend_out = os.path.join(args.out_dir, "episode_animated.blend")
+bpy.ops.wm.save_as_mainfile(filepath=blend_out)
+print(f"Saved animated episode .blend: {blend_out}")
+
+# ---------------------------------------------------------------------------
+# 6. Render Stills (QA Gate), Full Cool-Laptop Animation, or Fast Patch Ranges!
+# ---------------------------------------------------------------------------
+if MODE == "stills":
+    scene.render.image_settings.file_format = 'PNG'
+    # Pick up to 6 evenly spaced key shots automatically!
+    pick_frs = [max(1, int(round((shots[i]["start_sec"] + 0.5) * FPS))) for i in range(len(shots))]
+    while len(pick_frs) < 6:
+        pick_frs.append(int(TOTAL_FRAMES * (len(pick_frs) + 1) / 7))
+    pick_frs = sorted(set(min(TOTAL_FRAMES, f) for f in pick_frs))[:6]
+    for idx, fr in enumerate(pick_frs, 1):
+        scene.frame_set(fr)
+        # Find active marker camera
+        active_cam = c_boss
+        for m in sorted(scene.timeline_markers, key=lambda x: x.frame):
+            if m.frame <= fr and m.camera:
+                active_cam = m.camera
+        scene.camera = active_cam
+        out_png = os.path.join(args.out_dir, f"qa_{idx:02d}_f{fr:04d}.png")
+        scene.render.filepath = out_png
+        bpy.ops.render.render(write_still=True)
+        print(f"Rendered QA still {idx}: {out_png}")
+else:
+    frames_dir = os.path.join(args.out_dir, "frames")
+    os.makedirs(frames_dir, exist_ok=True)
+    scene.render.image_settings.file_format = 'JPEG'
+    scene.render.image_settings.quality = 95
+    scene.render.use_file_extension = True
+    scene.render.filepath = os.path.join(frames_dir, "frame_")
+    if MODE == "patch":
+        for seg in args.patch.split(","):
+            fs, fe = [int(x) for x in seg.strip().split(":")]
+            scene.frame_start = max(1, fs)
+            scene.frame_end = min(TOTAL_FRAMES, fe)
+            print(f"Patch-rendering frames {scene.frame_start}..{scene.frame_end}...")
+            bpy.ops.render.render(animation=True)
+    else:
+        scene.frame_start = 1
+        scene.frame_end = TOTAL_FRAMES
+        bpy.ops.render.render(animation=True)
+    print("Finished rendering episode frames!")
