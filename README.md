@@ -226,6 +226,13 @@ python3 scripts/composite_nina_episode.py \
 
 ---
 
+## License
+
+- **Source code (`scripts/`, `episodes/`):** [MIT License](./LICENSE).
+- **Characters & artwork (`docs/showcase/`):** **All Rights Reserved** (&copy; 2026 Farhana Mahbuba). The MIT license does not apply to character designs, Nina's visual likeness, 3D office renders, or showcase media; these may not be reused, redistributed, or used for AI/ML training without written permission. See [docs/showcase/LICENSE.txt](./docs/showcase/LICENSE.txt).
+
+---
+
 <div align="center">
-  <sub>Built by <b>Farhana Mahbuba</b> · MIT License</sub>
+  <sub>Built by <b>Farhana Mahbuba</b> · Code: MIT · Artwork &amp; Characters: All Rights Reserved</sub>
 </div>

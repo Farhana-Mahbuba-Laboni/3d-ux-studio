@@ -1,0 +1,12 @@
+All Rights Reserved
+
+Copyright (c) 2026 Farhana Mahbuba
+
+All visual assets in this directory (`docs/showcase/`), including character
+designs, the likeness of Nina, 3D scene renders, banners, thumbnails, contact
+sheets, and animated previews, are excluded from the repository's MIT code
+license.
+
+You may view these files as part of this repository's documentation, but you
+may not copy, redistribute, modify, republish, use commercially, or use them
+for AI/ML dataset training without prior written permission from the author.
