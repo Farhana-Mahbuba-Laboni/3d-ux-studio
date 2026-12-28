@@ -1,50 +1,50 @@
 """Compositor for 3D UX Shorts (1080x1920, 30 fps, 48 kHz).
 
-Handles post-render assembly from 810x1440 Blender JPEG frames:
-  1. Lanczos upscale to 1080x1920.
-  2. Frame-0 hook card (matte charcoal #20232E, hairline border, amber kicker).
-  3. Floating above-head UX cards (`ux_cards`) in the top 40% frame region with
-     a single warm amber accent (#F7BE54) highlighting the solution state.
-  4. Outlined Avenir Next Heavy captions that shift below the speaker's chin
-     whenever an above-head UX card is active.
-  5. Exports the final H.264/AAC MP4 plus a 6-panel QA contact sheet JPEG.
+Signature Visual Aesthetic: 1997 Satoshi Kon / Perfect Blue Cel-Anime Film Look
+  1. Lanczos upscales cool-laptop 810x1440 JPEGs -> crisp 1080x1920
+  2. Authentic 1997 35mm Optical Pass (`visual_style: "perfect_blue"`, default):
+     - Subtle 1px RGB chromatic aberration (vintage animation rostrum lens fringe)
+     - Film shoulder highlight rolloff + deep midnight cobalt-teal shadow lift
+     - Dynamic Red-vs-Blue dichotomy: subtle crimson window neon spill during Boss
+       danger/problem windows, cooling to calm midnight indigo/teal on Nina's fix
+     - Restrained red-amber optical halation strictly on genuine lights (lum > 0.78)
+     - 8% vintage optical softness + soft 35mm vignette + animated per-frame 35mm grain
+  3. Option B — 90s Anime / Criterion Editorial Title Typography (NO SaaS card boxes!):
+     - Frame-0 Hook: Crimson hairline bar + tracked mono kicker + bold Criterion ivory serif
+     - Floating UX Lesson (`ux_cards`): Bold serif headline + big BEFORE -> THE FIX stat
+       contrast with an animated crimson slash slicing through BEFORE at `switch_sec`
+  4. Sharp-corner Criterion Subtitle Pill (warm ivory #F4F1E8 on deep midnight ink)
+  5. Shared 35mm grain applied AFTER overlays so text lives inside the 1997 film stock
+  6. Outputs final H.264/AAC MP4 + 1 stitched 6-panel QA contact sheet JPEG.
 """
 import argparse
 import json
 import os
 import subprocess
 import sys
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1080, 1920, 30
 
-# Elevated Apple / Linear Monochrome + Single Warm Amber Accent Palette
-# Elevated 1 step above twilight buildings (#20232E) with crisp 30% luminous rim so cards POP!
-CHARCOAL = (32, 35, 46, 246)            # #20232E elevated matte charcoal card surface
-CHARCOAL_SUB = (42, 46, 60, 238)        # #2A2E3C clean recessed sub-panel
-CHARCOAL_AMBER = (56, 47, 32, 245)      # warm-lit amber focus surface
-CHARCOAL_DARK_TXT = (20, 22, 29, 255)   # crisp dark ink on solid amber pill badge
-HAIRLINE = (255, 255, 255, 78)          # crisp 30% Linear rim light separating card from night sky!
-HAIRLINE_SOFT = (255, 255, 255, 32)     # subtle divider & inactive outline
-HAIRLINE_ACTIVE = (255, 255, 255, 130)  # clear active monochrome focus outline
-WHITE = (252, 253, 255, 255)            # #FCFDFF pure crisp white
-TEXT_MUTED = (168, 174, 188, 255)       # #A8AEBC crisp readable neutral gray
-TEXT_DIM = (114, 120, 136, 255)         # #727888 receded comparison text
-AMBER = (247, 190, 84, 255)             # #F7BE54 luminous warm amber accent!
-AMBER_BORDER = (247, 190, 84, 235)
-
-SOFT_EDGE = (12, 14, 20, 228)
-EMERALD = (92, 232, 168, 255)
-BOSS_TAG_BG = (22, 30, 32, 238)
-BOSS_TAG_BORDER = (92, 232, 168, 200)
+# 1997 Criterion / Perfect Blue Editorial Palette
+IVORY = (244, 241, 232, 255)             # #F4F1E8 warm film ivory
+IVORY_SOFT = (182, 190, 208, 225)        # muted cool slate-ivory
+IVORY_DIM = (158, 168, 190, 210)         # recessed BEFORE stat
+CRIMSON = (228, 62, 82, 248)             # #E43E52 Perfect Blue warning crimson
+CRIMSON_KICKER = (226, 108, 118, 245)    # soft crimson kicker label
+GOLD = (246, 206, 114, 255)              # #F6CE72 warm 90s film amber-gold
+GOLD_SOFT = (238, 198, 116, 240)
+INK_BG = (9, 12, 20, 208)                # crisp Criterion midnight ink pill
+INK_BORDER = (244, 241, 232, 34)
 
 
-def load_font(size, weight="heavy"):
-    # Avenir Next.ttc indices on macOS: 0=Bold, 2=DemiBold, 6=Medium, 8=Heavy
-    idx = {"heavy": 8, "bold": 0, "demi": 2, "medium": 6}.get(weight, 8)
+def load_font(size, weight="bold"):
+    # Verified macOS Avenir Next.ttc indices: 0=Bold, 2=Demi Bold, 5=Medium, 7=Regular, 8=Heavy
+    idx = {"heavy": 8, "bold": 0, "demi": 2, "medium": 5, "regular": 7}.get(weight, 0)
     for path, fi in (
         ("/System/Library/Fonts/Avenir Next.ttc", idx),
-        ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
+        ("/System/Library/Fonts/HelveticaNeue.ttc", 0 if weight in ("regular", "medium") else 1),
         ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
     ):
         if os.path.exists(path):
@@ -58,18 +58,108 @@ def load_font(size, weight="heavy"):
     return ImageFont.load_default()
 
 
-FONT_HOOK_KICKER = load_font(21, "demi")
-FONT_HOOK_TITLE = load_font(40, "bold")
-FONT_SUB = load_font(56, "heavy")
-FONT_TAG = load_font(23, "heavy")
-FONT_CARD_BADGE = load_font(22, "bold")
-FONT_CARD_TITLE = load_font(36, "bold")
-FONT_CARD_LABEL = load_font(20, "demi")
-FONT_CARD_STAT = load_font(62, "heavy")
-FONT_CARD_NOTE = load_font(26, "medium")
+def load_mono(size, bold=True):
+    for path, fi in (
+        ("/System/Library/Fonts/Menlo.ttc", 1 if bold else 0),
+        ("/System/Library/Fonts/Courier.ttc", 1 if bold else 0),
+        ("/System/Library/Fonts/Monaco.ttf", 0),
+    ):
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size, index=fi)
+            except Exception:
+                pass
+    return load_font(size, "bold" if bold else "medium")
 
 
-def wrap_caption(text, max_chars=24):
+def load_serif(size):
+    for path in (
+        "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+        "/System/Library/Fonts/NewYork.ttf",
+    ):
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size)
+            except Exception:
+                pass
+    return load_font(size, "heavy")
+
+
+FONT_KICKER = load_mono(23, True)
+FONT_HOOK_SERIF = load_serif(62)
+FONT_UX_SERIF = load_serif(64)
+FONT_UX_STAT = load_serif(74)
+FONT_UX_NOTE = load_mono(20, False)
+FONT_UX_NOTE_BOLD = load_mono(20, True)
+FONT_SUB = load_font(42, "bold")
+
+# Precompute spatial grids once for fast per-frame 35mm optical pass
+_YY, _XX = np.mgrid[0:H, 0:W].astype(np.float32)
+_NX, _NY = _XX / W, _YY / H
+_NEON_FIELD = np.exp(-(((_NX - 0.14) / 0.34) ** 2 + ((_NY - 0.22) / 0.28) ** 2))[:, :, None]
+_CALM_FIELD = np.exp(-(((_NX - 0.50) / 0.45) ** 2 + ((_NY - 0.20) / 0.32) ** 2))[:, :, None]
+_VIG_FIELD = (1.0 - 0.34 * np.clip(((_NX - 0.5) * 1.35) ** 2 + ((_NY - 0.46) * 1.15) ** 2, 0.0, 1.0))[:, :, None]
+
+# Reusable subtle dark scrim behind Option B floating text so ivory typography reads cleanly
+_TOP_SCRIM = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+ImageDraw.Draw(_TOP_SCRIM).rectangle([52, 200, W - 52, 675], fill=(8, 11, 20, 145))
+_TOP_SCRIM = _TOP_SCRIM.filter(ImageFilter.GaussianBlur(radius=42))
+
+
+def apply_perfect_blue_optical_pass(im_rgb, crimson_weight=0.0):
+    """Apply 1997 Satoshi Kon / Perfect Blue optical color & lens pass (no grain yet)."""
+    arr = np.asarray(im_rgb, dtype=np.float32) / 255.0
+
+    # 1. Subtle 1px RGB chromatic aberration (vintage animation camera lens dispersion)
+    ca = np.empty_like(arr)
+    ca[:, :, 0] = np.roll(arr[:, :, 0], 1, axis=1)
+    ca[:, :, 1] = arr[:, :, 1]
+    ca[:, :, 2] = np.roll(arr[:, :, 2], -1, axis=1)
+    arr = arr * 0.35 + ca * 0.65
+
+    # 2. Slight 90s film desaturation + creamy highlight rolloff (zero blown-out white!)
+    lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    graded = np.power(np.clip(arr * 0.89 + lum[:, :, None] * 0.11, 0.0, 1.0), 1.10)
+
+    # 3. Midnight cobalt-teal shadow floor
+    lum2 = 0.299 * graded[:, :, 0] + 0.587 * graded[:, :, 1] + 0.114 * graded[:, :, 2]
+    sh_w = np.clip(1.0 - lum2 * 1.85, 0.0, 1.0)[:, :, None]
+    graded = graded * np.array([0.97, 0.96, 1.02], dtype=np.float32) + sh_w * np.array([0.018, 0.042, 0.095], dtype=np.float32)
+
+    # 4. Dynamic Red-vs-Blue dichotomy: crimson window neon spill during Boss danger vs. calm teal on fix
+    cw = float(max(0.0, min(1.0, crimson_weight)))
+    if cw > 0.01:
+        graded = np.clip(graded + _NEON_FIELD * sh_w * np.array([0.44, 0.03, 0.14], dtype=np.float32) * cw, 0.0, 1.0)
+    if cw < 0.99:
+        graded = np.clip(graded + _CALM_FIELD * sh_w * np.array([0.02, 0.10, 0.18], dtype=np.float32) * (1.0 - cw), 0.0, 1.0)
+
+    # 5. Restrained red-amber halation strictly on genuine glowing lights (lum > 0.78)
+    hi_mask = np.clip((lum - 0.78) / 0.22, 0.0, 1.0)
+    hi_small = Image.fromarray((np.clip(arr * hi_mask[:, :, None], 0, 1) * 255).astype(np.uint8)).resize((W // 2, H // 2), Image.Resampling.BILINEAR)
+    bloom_s = hi_small.filter(ImageFilter.GaussianBlur(radius=9)).resize((W, H), Image.Resampling.BILINEAR)
+    bloom = np.asarray(bloom_s, dtype=np.float32) / 255.0
+    hal_tint = np.array([1.20 * cw + 1.05 * (1 - cw), 0.42 * cw + 0.78 * (1 - cw), 0.52 * cw + 0.62 * (1 - cw)], dtype=np.float32)
+    graded = np.clip(graded + bloom * hal_tint * 0.23, 0.0, 1.0)
+
+    # 6. Soft 90s optical bloom (8%) + soft 35mm vignette
+    soft = np.asarray(Image.fromarray((graded * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius=1.0)), dtype=np.float32) / 255.0
+    graded = np.clip((graded * 0.92 + soft * 0.08) * _VIG_FIELD, 0.0, 1.0)
+
+    return Image.fromarray((graded * 255).astype(np.uint8))
+
+
+def add_animated_film_grain(im_rgb, frame_idx, sigma=0.017):
+    """Per-frame organic 35mm cel film grain (applied AFTER overlays so text lives on the film)."""
+    arr = np.asarray(im_rgb, dtype=np.float32) / 255.0
+    rng = np.random.default_rng(1997 + frame_idx * 31)
+    grain = rng.normal(0.0, sigma, (H // 2, W // 2, 1)).astype(np.float32)
+    # 2x film grain clusters match real scanned 35mm anime celluloid stock and run 4x faster!
+    grain_full = np.repeat(np.repeat(grain, 2, axis=0), 2, axis=1)
+    return Image.fromarray((np.clip(arr + grain_full, 0.0, 1.0) * 255).astype(np.uint8))
+
+
+def wrap_lines(text, max_chars=24, max_lines=2):
     words = text.split()
     lines, cur = [], []
     for w in words:
@@ -80,53 +170,31 @@ def wrap_caption(text, max_chars=24):
             cur.append(w)
     if cur:
         lines.append(" ".join(cur))
-    return lines[:2]
+    return lines[:max_lines]
 
 
-def build_hook_pill(hook_cfg, alpha=1.0):
-    """Editorial Apple/Linear Frame-0 Hook Card: matte charcoal, hairline border,
-    warm amber accent dot + subtle kicker over crisp bold white headline."""
+def build_hook_title(hook_cfg, alpha=1.0):
+    """Option B 90s Anime Frame-0 Opening Title (no card box): crimson rule + tracked kicker + ivory serif."""
     text = hook_cfg["text"]
-    kicker = hook_cfg.get("kicker", "UX PSYCHOLOGY").upper()
-    y0 = int(hook_cfg.get("y", 190))
+    kicker = hook_cfg.get("kicker", "UX CASE").upper()
+    y0 = int(hook_cfg.get("y", 252))
+    lines = hook_cfg.get("lines") or wrap_lines(text, max_chars=22, max_lines=2)
 
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-
-    kbb = d.textbbox((0, 0), kicker, font=FONT_HOOK_KICKER)
-    kw, kh = kbb[2] - kbb[0], kbb[3] - kbb[1]
-    tbb = d.textbbox((0, 0), text, font=FONT_HOOK_TITLE)
-    tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
-
-    pad_x = 64
-    pad_top, pad_bot, gap = 36, 38, 18
-    pw = max(tw, kw + 28) + pad_x * 2
-    ph = pad_top + kh + gap + th + pad_bot
-    x0 = (W - pw) // 2
-
-    # Soft wide cinema ambient shadow
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 16, x0 + pw, y0 + ph + 16], radius=28, fill=(2, 4, 10, 195))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=22))
-    ov.alpha_composite(sh)
+    # Subtle soft backdrop scrim so serif reads cleanly over twilight blinds
+    scrim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(scrim).rectangle([52, y0 - 44, W - 52, y0 + 230], fill=(8, 11, 20, 140))
+    ov.alpha_composite(scrim.filter(ImageFilter.GaussianBlur(radius=38)))
 
     d = ImageDraw.Draw(ov)
-    # Elevated charcoal container + crisp 2px luminous rim border
-    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=28, fill=CHARCOAL, outline=HAIRLINE, width=2)
-    # Sleek warm amber top accent bar with generous breathing space above kicker
-    bar_w = 64
-    d.rounded_rectangle([(W - bar_w) // 2, y0 + 2, (W + bar_w) // 2, y0 + 6], radius=2, fill=AMBER)
+    lx = 104
+    d.rectangle([lx, y0 + 11, lx + 56, y0 + 16], fill=CRIMSON)
+    d.text((lx + 72, y0 - 1), kicker, font=FONT_KICKER, fill=CRIMSON_KICKER)
 
-    # Centered micro-kicker with tiny warm amber dot
-    dot_r = 5
-    k_total_w = dot_r * 2 + 12 + kw
-    kx0 = (W - k_total_w) // 2
-    ky_mid = y0 + pad_top + kh // 2
-    d.ellipse([kx0, ky_mid - dot_r, kx0 + dot_r * 2, ky_mid + dot_r], fill=AMBER)
-    d.text((kx0 + dot_r * 2 + 12 - kbb[0], y0 + pad_top - kbb[1]), kicker, font=FONT_HOOK_KICKER, fill=AMBER)
-
-    # Crisp bold white editorial headline
-    d.text(((W - tw) // 2 - tbb[0], y0 + pad_top + kh + gap - tbb[1]), text, font=FONT_HOOK_TITLE, fill=WHITE)
+    cy = y0 + 46
+    for ln in lines:
+        d.text((lx, cy), ln, font=FONT_HOOK_SERIF, fill=IVORY)
+        cy += 72
 
     if alpha < 0.999:
         ov.putalpha(ov.split()[3].point(lambda v: int(v * alpha)))
@@ -134,144 +202,111 @@ def build_hook_pill(hook_cfg, alpha=1.0):
 
 
 def build_floating_ux_card(card, t):
-    """Ultra-Minimal Apple/Linear Editorial Typographic UX Card (matte charcoal #14151A,
-    generous whitespace, big bold stats, single warm amber accent #F5B951)."""
+    """Option B — 90s Anime / Criterion Title Typography (NO card box!):
+       Crimson rule + mono kicker + editorial serif title + BEFORE (animated crimson slash!) -> THE FIX.
+    """
     st, en = float(card["start"]), float(card["end"])
     if not (st <= t <= en):
         return None
     dt, rem = t - st, en - t
     alpha = min(1.0, dt / 0.16) * min(1.0, rem / 0.16)
-    slide_y = int((1.0 - min(1.0, dt / 0.18)) ** 2 * 20)
+    slide_y = int((1.0 - min(1.0, dt / 0.18)) ** 2 * 16)
 
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cw, ch = 928, 444
-    x0 = (W - cw) // 2
-    y0 = int(card.get("y", 178)) + slide_y
-
-    # Deep elevated shadow so card physically pops off twilight night sky
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 20, x0 + cw, y0 + ch + 20], radius=30, fill=(2, 3, 8, 210))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=26))
-    ov.alpha_composite(sh)
-
+    ov.alpha_composite(_TOP_SCRIM)
     d = ImageDraw.Draw(ov)
-    # Elevated charcoal card + crisp 30% luminous rim border
-    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=30, fill=CHARCOAL, outline=HAIRLINE, width=2)
 
-    pad = 42
-    # Solid Warm Amber pill badge w/ dark ink text & generous 12x24 padding (instant eye magnet!)
-    badge = card.get("badge", "UX PRINCIPLE").upper()
-    bbb = d.textbbox((0, 0), badge, font=FONT_CARD_BADGE)
-    bw, bh = (bbb[2] - bbb[0]) + 48, (bbb[3] - bbb[1]) + 24
-    bx0, by0 = x0 + pad, y0 + 34
-    d.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=bh // 2, fill=AMBER)
-    d.text((bx0 + 24 - bbb[0], by0 + 12 - bbb[1] - 1), badge, font=FONT_CARD_BADGE, fill=CHARCOAL_DARK_TXT)
+    lx = 104
+    y0 = int(card.get("y", 252)) + slide_y
 
-    # Clean editorial headline with generous spacing
-    title = card.get("title", "")
-    t_y = by0 + bh + 20
-    d.text((x0 + pad, t_y), title, font=FONT_CARD_TITLE, fill=WHITE)
+    # Crimson hairline rule + tracked uppercase kicker
+    badge = card.get("badge", "UX CASE").upper()
+    kicker = card.get("kicker", f"UX CASE  ·  {badge}").upper()
+    d.rectangle([lx, y0 + 13, lx + 58, y0 + 18], fill=CRIMSON)
+    d.text((lx + 76, y0), kicker, font=FONT_KICKER, fill=CRIMSON_KICKER)
 
-    # Hairline horizontal divider
-    div_y = t_y + 58
-    d.line([(x0 + pad, div_y), (x0 + cw - pad, div_y)], fill=HAIRLINE_SOFT, width=2)
+    # Editorial 90s Serif Headline (1 or 2 crisp lines)
+    title_lines = card.get("title_lines") or wrap_lines(card.get("title", ""), max_chars=24, max_lines=2)
+    cy = y0 + 46
+    for ln in title_lines:
+        d.text((lx, cy), ln, font=FONT_UX_SERIF, fill=IVORY)
+        cy += 72
 
-    # Two-Column Editorial Typographic Comparison (Monochrome -> Single Warm Amber Accent!)
+    # Clean hairline divider
+    div_y = cy + 20
+    d.line([(lx, div_y), (W - lx, div_y)], fill=(244, 241, 232, 62), width=2)
+
+    # BEFORE -> THE FIX contrast with animated crimson slash right on switch_sec!
     switch_t = float(card.get("switch_sec", (st + en) * 0.5))
+    slash_p = max(0.0, min(1.0, (t - switch_t) / 0.18))  # 0.18s crisp animated crimson slash!
     fix_active = (t >= switch_t)
 
-    box_y = div_y + 24
-    box_h = 216
-    gap = 24
-    col_w = (cw - pad * 2 - gap) // 2
+    stat_y = div_y + 28
+    b_txt = card.get("before_stat", "")
+    a_txt = card.get("after_stat", "")
+    bbb = d.textbbox((0, 0), b_txt, font=FONT_UX_STAT)
+    bw = bbb[2] - bbb[0]
 
-    # Left Column: BEFORE
-    lx0 = x0 + pad
-    l_fill = CHARCOAL_SUB
-    l_outline = HAIRLINE_ACTIVE if not fix_active else HAIRLINE_SOFT
-    l_label_col = TEXT_MUTED if not fix_active else TEXT_DIM
-    l_stat_col = WHITE if not fix_active else TEXT_DIM
-    l_note_col = TEXT_MUTED if not fix_active else TEXT_DIM
+    # BEFORE stat (dims gently once slashed)
+    b_col = IVORY_DIM if fix_active else IVORY
+    d.text((lx, stat_y), b_txt, font=FONT_UX_STAT, fill=b_col)
 
-    d.rounded_rectangle([lx0, box_y, lx0 + col_w, box_y + box_h], radius=22, fill=l_fill, outline=l_outline, width=2)
-    d.text((lx0 + 30, box_y + 26), card.get("before_label", "BEFORE").upper(), font=FONT_CARD_LABEL, fill=l_label_col)
-    d.text((lx0 + 30, box_y + 64), card.get("before_stat", ""), font=FONT_CARD_STAT, fill=l_stat_col)
-    d.text((lx0 + 30, box_y + 152), card.get("before_note", ""), font=FONT_CARD_NOTE, fill=l_note_col)
+    # Animated crimson slash cutting cleanly across BEFORE at switch_sec!
+    if slash_p > 0.0:
+        sx0, sy0 = lx - 6, stat_y + 48
+        sx1, sy1 = lx + bw + 8, stat_y + 34
+        cx = sx0 + (sx1 - sx0) * slash_p
+        cy_s = sy0 + (sy1 - sy0) * slash_p
+        d.line([(sx0, sy0), (cx, cy_s)], fill=CRIMSON, width=6)
 
-    # Right Column: THE FIX (illuminates cleanly with Warm Amber!)
-    rx0 = lx0 + col_w + gap
-    r_fill = CHARCOAL_AMBER if fix_active else CHARCOAL_SUB
-    r_outline = AMBER_BORDER if fix_active else HAIRLINE_SOFT
-    r_label_col = AMBER if fix_active else TEXT_DIM
-    r_stat_col = AMBER if fix_active else TEXT_DIM
-    r_note_col = WHITE if fix_active else TEXT_DIM
+    # Crisp vector arrow + THE FIX glowing warm 90s film gold
+    ax0, ax1, ay = lx + bw + 34, lx + bw + 92, stat_y + 42
+    arr_col = GOLD_SOFT if fix_active else (158, 168, 190, 140)
+    d.line([(ax0, ay), (ax1, ay)], fill=arr_col, width=5)
+    d.line([(ax1 - 15, ay - 13), (ax1, ay), (ax1 - 15, ay + 13)], fill=arr_col, width=5)
 
-    d.rounded_rectangle([rx0, box_y, rx0 + col_w, box_y + box_h], radius=22, fill=r_fill, outline=r_outline, width=3 if fix_active else 2)
-    if fix_active:
-        d.ellipse([rx0 + col_w - 36, box_y + 26, rx0 + col_w - 22, box_y + 40], fill=AMBER)
-    d.text((rx0 + 30, box_y + 26), card.get("after_label", "THE FIX").upper(), font=FONT_CARD_LABEL, fill=r_label_col)
-    d.text((rx0 + 30, box_y + 64), card.get("after_stat", ""), font=FONT_CARD_STAT, fill=r_stat_col)
-    d.text((rx0 + 30, box_y + 152), card.get("after_note", ""), font=FONT_CARD_NOTE, fill=r_note_col)
+    rx = lx + bw + 114
+    a_col = GOLD if fix_active else (142, 152, 174, 150)
+    d.text((rx, stat_y), a_txt, font=FONT_UX_STAT, fill=a_col)
+
+    # Crisp mono micro-captions underneath each stat
+    note_y = stat_y + 92
+    b_note = card.get("before_note", "").upper()
+    a_note = card.get("after_note", "").upper()
+    d.text((lx, note_y), b_note, font=FONT_UX_NOTE, fill=IVORY_DIM)
+    d.text((rx, note_y), a_note, font=FONT_UX_NOTE_BOLD if fix_active else FONT_UX_NOTE,
+           fill=GOLD_SOFT if fix_active else (142, 152, 174, 150))
 
     if alpha < 0.999:
         ov.putalpha(ov.split()[3].point(lambda v: int(v * alpha)))
     return ov
 
 
-def build_subtitle_layer(sub, bottom_y=1410):
-    shadow_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    text_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ds = ImageDraw.Draw(shadow_layer)
-    dt = ImageDraw.Draw(text_layer)
+def build_subtitle_layer(sub, y_top=1480):
+    """Sharp-corner Criterion Subtitle Pill (warm ivory text on translucent midnight ink)."""
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
 
-    lines = sub.get("lines") or wrap_caption(sub["text"])
-    hl = sub.get("hl")
-    line_gap = 14
-    metrics = []
-    for ln in lines:
-        bb = dt.textbbox((0, 0), ln, font=FONT_SUB, stroke_width=4)
-        metrics.append((ln, bb[2] - bb[0], bb[3] - bb[1], bb[0], bb[1]))
+    lines = sub.get("lines") or wrap_lines(sub["text"], max_chars=26, max_lines=2)
+    line_h = 54
+    max_w = max(d.textbbox((0, 0), ln, font=FONT_SUB)[2] - d.textbbox((0, 0), ln, font=FONT_SUB)[0] for ln in lines)
+    pad_x, pad_y = 32, 20
+    bw = max_w + pad_x * 2
+    bh = len(lines) * line_h + pad_y * 2 - 8
+    x0 = (W - bw) // 2
+    y0 = int(y_top)
 
-    total_h = sum(m[2] for m in metrics) + line_gap * max(0, len(metrics) - 1)
-    start_y = bottom_y - total_h
-
+    # Sharp-corner midnight ink container + subtle warm ivory hairline border
+    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=INK_BG, outline=INK_BORDER, width=2)
+    # Tiny crimson left accent edge when Boss is speaking on speakerphone (clean, non-distracting!)
     if sub.get("speaker", "").lower() == "boss":
-        tag_txt = "BOSS  ·  SPEAKER"
-        tbb = dt.textbbox((0, 0), tag_txt, font=FONT_TAG)
-        ttw, tth = tbb[2] - tbb[0], tbb[3] - tbb[1]
-        dot_r = 6
-        pad_x_tag, pad_y_tag, dot_gap = 32, 14, 14
-        tag_w = ttw + pad_x_tag * 2 + dot_r * 2 + dot_gap
-        tag_h = tth + pad_y_tag * 2
-        tx0, ty0 = (W - tag_w) // 2, start_y - tag_h - 22
-        ds.rounded_rectangle([tx0, ty0 + 6, tx0 + tag_w, ty0 + tag_h + 6], radius=tag_h // 2, fill=(4, 8, 12, 165))
-        dt.rounded_rectangle([tx0, ty0, tx0 + tag_w, ty0 + tag_h], radius=tag_h // 2,
-                             fill=BOSS_TAG_BG, outline=BOSS_TAG_BORDER, width=2)
-        dt.ellipse([tx0 + pad_x_tag, ty0 + tag_h // 2 - dot_r, tx0 + pad_x_tag + dot_r * 2, ty0 + tag_h // 2 + dot_r], fill=EMERALD)
-        dt.text((tx0 + pad_x_tag + dot_r * 2 + dot_gap - tbb[0], ty0 + pad_y_tag - tbb[1] - 1), tag_txt, font=FONT_TAG, fill=EMERALD)
+        d.rectangle([x0, y0, x0 + 6, y0 + bh], fill=CRIMSON)
 
-    cur_y = start_y
-    for ln, lw, lh, bx0, by0 in metrics:
-        x_start = (W - lw) // 2 - bx0
-        ds.text((x_start, cur_y - by0 + 5), ln, font=FONT_SUB, fill=(4, 6, 14, 235),
-                stroke_width=6, stroke_fill=(4, 6, 14, 215))
-        if hl and hl in ln:
-            parts = ln.split(hl)
-            cur_x = x_start
-            for ip, part in enumerate(parts):
-                if part:
-                    dt.text((cur_x, cur_y - by0), part, font=FONT_SUB, fill=WHITE, stroke_width=4, stroke_fill=SOFT_EDGE)
-                    cur_x += dt.textlength(part, font=FONT_SUB)
-                if ip < len(parts) - 1:
-                    dt.text((cur_x, cur_y - by0), hl, font=FONT_SUB, fill=AMBER, stroke_width=4, stroke_fill=SOFT_EDGE)
-                    cur_x += dt.textlength(hl, font=FONT_SUB)
-        else:
-            dt.text((x_start, cur_y - by0), ln, font=FONT_SUB, fill=WHITE, stroke_width=4, stroke_fill=SOFT_EDGE)
-        cur_y += lh + line_gap
-
-    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=9))
-    shadow_layer.alpha_composite(text_layer)
-    return shadow_layer
+    for i, ln in enumerate(lines):
+        bb = d.textbbox((0, 0), ln, font=FONT_SUB)
+        tw = bb[2] - bb[0]
+        d.text(((W - tw) // 2 - bb[0], y0 + pad_y + i * line_h - bb[1]), ln, font=FONT_SUB, fill=IVORY)
+    return ov
 
 
 def main():
@@ -293,16 +328,36 @@ def main():
     total_frames = int(cues["total_frames"])
     subs = cues["subtitles"]
     ux_cards = ep.get("ux_cards", [])
+    hook = ep.get("hook_pill")
+    use_pb = (ep.get("visual_style", "perfect_blue").lower() != "clean")
+    lighting_mood = ep.get("lighting_mood", "twilight").lower()
+
+    # Determine crimson danger timeline (shots with speaker_mood == "crimson", or Boss lines before first fix)
+    shots = ep.get("shots", [])
+    def crimson_weight_at(t):
+        if lighting_mood == "morning":
+            return 0.0
+        active = shots[0] if shots else {}
+        for s in shots:
+            if float(s.get("start_sec", 0.0)) <= t:
+                active = s
+            else:
+                break
+        sm = active.get("speaker_mood")
+        if sm == "crimson":
+            return 1.0
+        if sm == "teal":
+            return 0.0
+        # Default: crimson during boss problem shots, calm teal during nina_cu_explain fix!
+        return 0.0 if active.get("cam") == "nina_cu_explain" else 0.85
+
     sub_layers = []
     for s in subs:
-        mid_t = 0.5 * (float(s["start"]) + float(s["end"]))
-        on_card = any(float(c["start"]) <= mid_t <= float(c["end"]) for c in ux_cards)
-        sub_layers.append(build_subtitle_layer(s, bottom_y=1635 if on_card else 1410))
+        # Always clean lower-chest Criterion pill position so face & top negative space stay 100% clear!
+        sub_layers.append(build_subtitle_layer(s, y_top=1495))
 
-    hook = ep.get("hook_pill")
-    hook_full = build_hook_pill(hook, 1.0) if hook else None
-
-    qa_targets = [max(1, min(total_frames, int(total_frames * p))) for p in (0.05, 0.20, 0.37, 0.56, 0.78, 0.92)]
+    hook_full = build_hook_title(hook, 1.0) if hook else None
+    qa_targets = [max(1, min(total_frames, int(total_frames * p))) for p in (0.04, 0.20, 0.37, 0.56, 0.78, 0.93)]
     qa_captures = {}
 
     ffmpeg_cmd = [
@@ -318,15 +373,22 @@ def main():
 
     for fr in range(1, total_frames + 1):
         t = (fr - 1) / FPS
-        im = Image.open(os.path.join(args.frames, f"frame_{fr:04d}.{args.ext}")).convert("RGBA")
-        if im.size != (W, H):
-            im = im.resize((W, H), Image.Resampling.LANCZOS)
+        im_raw = Image.open(os.path.join(args.frames, f"frame_{fr:04d}.{args.ext}")).convert("RGB")
+        if im_raw.size != (W, H):
+            im_raw = im_raw.resize((W, H), Image.Resampling.LANCZOS)
+
+        if use_pb:
+            im_graded = apply_perfect_blue_optical_pass(im_raw, crimson_weight=crimson_weight_at(t))
+        else:
+            im_graded = im_raw
+
+        im = im_graded.convert("RGBA")
 
         if hook:
-            hst, hen = float(hook.get("start", 0.0)), float(hook.get("end", 2.45))
+            hst, hen = float(hook.get("start", 0.0)), float(hook.get("end", 2.25))
             if hst <= t <= hen:
                 rem = hen - t
-                im.alpha_composite(build_hook_pill(hook, max(0.0, rem / 0.15)) if rem < 0.15 else hook_full)
+                im.alpha_composite(build_hook_title(hook, max(0.0, rem / 0.15)) if rem < 0.15 else hook_full)
 
         for card in ux_cards:
             ov = build_floating_ux_card(card, t)
@@ -339,6 +401,10 @@ def main():
                 break
 
         rgb = im.convert("RGB")
+        # Apply animated 35mm cel film grain AFTER overlays so typography feels printed on the film!
+        if use_pb:
+            rgb = add_animated_film_grain(rgb, frame_idx=fr, sigma=0.017)
+
         if fr in qa_targets:
             qa_captures[fr] = rgb.copy()
         proc.stdin.write(rgb.tobytes())
@@ -351,7 +417,7 @@ def main():
         sys.exit(ret)
 
     tw, th = 360, 640
-    sheet = Image.new("RGB", (tw * 3, th * 2), (14, 15, 20))
+    sheet = Image.new("RGB", (tw * 3, th * 2), (12, 14, 20))
     for idx, fr in enumerate(qa_targets):
         if fr in qa_captures:
             sheet.paste(qa_captures[fr].resize((tw, th), Image.Resampling.LANCZOS), ((idx % 3) * tw, (idx // 3) * th))

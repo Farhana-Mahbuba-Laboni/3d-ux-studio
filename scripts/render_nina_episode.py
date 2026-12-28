@@ -1,17 +1,22 @@
-"""Headless Blender 5.3 episode runner driven by declarative episode.json configs.
+"""Permanent 1-Command Declarative Blender Episode Engine for Nina 3D UX Shorts.
 
-Features:
-  - Loads locked assets/nina_ux_office.blend (merged keycaps, smooth mouse, contact AO,
-    3-bar audio-reactive speaker EQ, unified monitor and desk layout).
-  - Applies vrm_mood_engine.py (persistent VRoid moods, wide-open phoneme visemes,
-    12.5 deg torso turn toward speaker, cubic head easing, eye-line tracking,
-    breathing, and J_Sec_Hair* ponytail lag).
-  - Five fixed cameras: boss_speaker (with optional rack_to_nina focus pull),
-    ots_monitor (custom monitor_ui_png), nina_cu, nina_cu_explain, and office_wide.
-  - Cut-boundary posture switching (typing / idle) to avoid mid-shot desk clipping.
-  - Lighting presets: twilight (default), morning, or rainy.
-  - Fast EEVEE defaults (810x1440 JPEG q=95, 6 samples, use_fast_gi=False) with
-    --stills, --video, and --patch START:END modes.
+Driven by a tiny ~30-line episode.json (zero 450-line script rewrites per episode!).
+Bakes in every production lock automatically:
+  - Uses permanently locked assets/nina_ux_office.blend (smooth mouse, AO contact shadows,
+    merged keycaps, bouncing 3-bar emerald speaker EQ, unified monitor+desk staging)
+  - Upgraded vrm_mood_engine.py: wide-open mobile phoneme visemes, persistent gradual VRoid
+    emotions, subtle 12-15 deg upper-torso turn toward Boss speaker, cubic head easing,
+    real eye-line locks, continuous breathing, ponytail secondary physics
+  - 5 locked cinema cameras:
+      * boss_speaker    (supports continuous Rack Focus to Nina's face via `rack_focus`!)
+      * ots_monitor     (Over-the-Shoulder showing custom `monitor_ui_png`!)
+      * nina_cu         (standard balanced cinema close-up)
+      * nina_cu_explain (tilted slightly up: Nina in lower 55%, top 40% open for floating UX cards!)
+      * office_wide     (unified 30mm desk shot showing monitor + speaker + lamp together)
+  - Strict cut-boundary posture switches (`typing` / `idle` — zero mid-shot desk clipping!)
+  - Optional 1-click `lighting_mood`: "twilight" (default), "morning", or "rainy"
+  - Cool-Laptop Fast Render defaults (75% 810x1440 JPEG q=95, 6 samples, use_fast_gi=False)
+  - Supports `--stills` (6-panel QA gate), `--video` (full ~4.5m render), and `--patch S:E` (~45s)!
 
 Usage:
   Blender -b --python render_nina_episode.py -- --episode /tmp/ep02/episode.json --cues /tmp/ep02/cues.json --out-dir /tmp/ep02/render [--stills | --video | --patch 105:130,325:405]
@@ -377,31 +382,68 @@ if focus_empty:
     focus_empty.location = eyes_mid
 
 # ---------------------------------------------------------------------------
-# 3. Animate Boss Speakerphone LED + Live Bouncing 3-Bar Equalizer
+# 3. Animate Boss Speakerphone LED + Sleek Chunky 3-Bar EQ + Red-vs-Blue Moods!
 # ---------------------------------------------------------------------------
 m_led = bpy.data.materials.get("Boss_Speaker_LED")
 led_em_node = next((n for n in m_led.node_tree.nodes if n.type == 'EMISSION'), None) if (m_led and m_led.use_nodes) else None
+m_eq = bpy.data.materials.get("Boss_Speaker_EQ_Mat")
+eq_em_node = next((n for n in m_eq.node_tree.nodes if n.type == 'EMISSION'), None) if (m_eq and m_eq.use_nodes) else None
 l_spk = bpy.data.objects.get("Light_BossSpeakerLED")
 eq_bars = [bpy.data.objects.get(f"BossSpeaker_EQ_{i}") for i in range(3)]
 
+def speaker_mood_for_frame(fr):
+    active = shots[0]
+    for s in shots:
+        sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
+        if sf <= fr:
+            active = s
+        else:
+            break
+    if active.get("speaker_mood"):
+        return active["speaker_mood"].lower()
+    if l_mood == "morning" or active.get("cam") == "nina_cu_explain":
+        return "teal"
+    return "crimson"
+
+SPEAKER_PALETTES = {
+    "crimson": ((0.96, 0.14, 0.28, 1.0), (1.0, 0.36, 0.46, 1.0), (0.96, 0.16, 0.30)),
+    "amber":   ((1.0, 0.44, 0.16, 1.0),  (1.0, 0.72, 0.30, 1.0), (1.0, 0.52, 0.22)),
+    "teal":    ((0.14, 0.84, 0.72, 1.0), (0.30, 0.94, 0.84, 1.0), (0.16, 0.82, 0.72)),
+}
+
+last_sm = None
 for fr in range(1, TOTAL_FRAMES + 1):
+    sm = speaker_mood_for_frame(fr)
+    if sm != last_sm:
+        ring_c, eq_c, lt_c = SPEAKER_PALETTES.get(sm, SPEAKER_PALETTES["crimson"])
+        if led_em_node:
+            led_em_node.inputs["Color"].default_value = ring_c
+            led_em_node.inputs["Color"].keyframe_insert(data_path="default_value", frame=fr)
+        if eq_em_node:
+            eq_em_node.inputs["Color"].default_value = eq_c
+            eq_em_node.inputs["Color"].keyframe_insert(data_path="default_value", frame=fr)
+        if l_spk and l_spk.data:
+            l_spk.data.color = lt_c
+            l_spk.data.keyframe_insert(data_path="color", frame=fr)
+        last_sm = sm
+
     raw_v = BOSS_LED[min(fr - 1, len(BOSS_LED) - 1)]
     is_active = raw_v > 0.12
     if led_em_node:
-        led_em_node.inputs["Strength"].default_value = (0.30 + (raw_v ** 1.25) * 3.10) if is_active else 0.04
+        led_em_node.inputs["Strength"].default_value = (0.35 + (raw_v ** 1.25) * 3.15) if is_active else 0.06
         led_em_node.inputs["Strength"].keyframe_insert(data_path="default_value", frame=fr)
     if l_spk and l_spk.data:
-        l_spk.data.energy = (0.15 + (raw_v ** 1.25) * 2.60) if is_active else 0.02
+        l_spk.data.energy = (0.18 + (raw_v ** 1.25) * 2.20) if is_active else 0.03
         l_spk.data.keyframe_insert(data_path="energy", frame=fr)
     for bi, bar in enumerate(eq_bars):
         if not bar:
             continue
         if is_active:
             wave = 0.55 + 0.45 * abs(math.sin(fr * (0.55 + bi * 0.23) + bi * 1.4))
-            sz = max(0.12, min(1.35, raw_v * wave * (0.78, 1.15, 0.85)[bi]))
+            sz = max(0.14, min(1.05, raw_v * wave * (0.68, 1.00, 0.76)[bi]))
         else:
             sz = 0.015
-        bar.scale = Vector((1.0, 1.0, sz))
+        bar.scale = Vector((1.25, 1.25, sz))
         bar.keyframe_insert(data_path="scale", frame=fr)
 
 # ---------------------------------------------------------------------------
@@ -457,18 +499,19 @@ c_ots = ensure_cam("Cam_OTS_Monitor")
 c_wide = ensure_cam("Cam_Office_Wide")
 c_cu = ensure_cam("Cam_Nina_CU")
 c_exp = ensure_cam("Cam_Nina_CU_Explain")
+c_hero = ensure_cam("Cam_Nina_Hero_68")
 
 boss_base = (spk_pos.x + 0.19, spk_pos.y - 0.54, spk_pos.z + 0.21)
 c_boss.location = Vector(boss_base)
-c_boss.data.lens = 46.0
+c_boss.data.lens = 48.0
 c_boss.data.dof.use_dof = True
 c_boss.data.dof.focus_object = None
-c_boss.data.dof.aperture_fstop = 2.4
+c_boss.data.dof.aperture_fstop = 2.6
 point_at(c_boss, (spk_pos.x - 0.11, spk_pos.y + 0.10, spk_pos.z + 0.14))
 
 ots_base = (0.44, 0.42, 1.45)
 c_ots.location = Vector(ots_base)
-c_ots.data.lens = 35.0
+c_ots.data.lens = 38.0
 c_ots.data.dof.use_dof = True
 c_ots.data.dof.focus_object = mon_scr
 c_ots.data.dof.aperture_fstop = 4.5
@@ -476,35 +519,47 @@ point_at(c_ots, (-0.33, -0.68, 1.03))
 
 wide_base = (0.72, -2.14, 1.35)
 c_wide.location = Vector(wide_base)
-c_wide.data.lens = 30.0
+c_wide.data.lens = 35.0
 c_wide.data.dof.use_dof = True
 c_wide.data.dof.focus_object = focus_empty
 c_wide.data.dof.aperture_fstop = 5.6
 point_at(c_wide, (eyes_mid.x + 0.05, eyes_mid.y - 0.16, eyes_mid.z - 0.16))
 
-cu_base = (0.16, -1.16, eyes_mid.z - 0.03)
+# Satoshi Kon 82mm Telephoto Tension Close-Up (flattens perspective into 1997 cel painting!)
+cu_base = (0.22, -1.78, eyes_mid.z + 0.02)
 c_cu.location = Vector(cu_base)
-c_cu.data.lens = 56.0
+c_cu.data.lens = 82.0
 c_cu.data.dof.use_dof = True
 c_cu.data.dof.focus_object = focus_empty
-c_cu.data.dof.aperture_fstop = 3.5
-point_at(c_cu, (eyes_mid.x + 0.01, eyes_mid.y, eyes_mid.z - 0.055))
+c_cu.data.dof.aperture_fstop = 4.0
+point_at(c_cu, (eyes_mid.x - 0.01, eyes_mid.y, eyes_mid.z - 0.04))
 
-# NEW UX Detective Camera: Nina sits cleanly in lower 55%, leaving top 40% dark twilight open for floating UX cards!
-exp_base = (0.18, -1.32, eyes_mid.z + 0.04)
+# Signature Frame-3 Composed 68mm Telephoto (Nina framed calmly in lower 55%, generous negative space above!)
+exp_base = (0.12, -2.05, eyes_mid.z - 0.05)
 c_exp.location = Vector(exp_base)
-c_exp.data.lens = 48.0
+c_exp.data.lens = 68.0
 c_exp.data.dof.use_dof = True
 c_exp.data.dof.focus_object = focus_empty
-c_exp.data.dof.aperture_fstop = 3.8
-point_at(c_exp, (eyes_mid.x + 0.01, eyes_mid.y, eyes_mid.z + 0.13))
+c_exp.data.dof.aperture_fstop = 4.5
+point_at(c_exp, (eyes_mid.x - 0.01, eyes_mid.y, eyes_mid.z + 0.16))
 
+# Sharp Frame-0 Composed 68mm Desk Hero (Nina + crimson speaker + keyboard framed cleanly, desk cropped neat!)
+hero_base = (0.34, -2.35, eyes_mid.z + 0.02)
+c_hero.location = Vector(hero_base)
+c_hero.data.lens = 68.0
+c_hero.data.dof.use_dof = True
+c_hero.data.dof.focus_object = focus_empty
+c_hero.data.dof.aperture_fstop = 7.1
+point_at(c_hero, (eyes_mid.x + 0.04, eyes_mid.y - 0.22, eyes_mid.z - 0.07))
+
+# Calm, hypnotic slow cinema creep drift (zero frantic whip-zooms!)
 CAM_MAP = {
-    "boss_speaker": (c_boss, boss_base, (-0.025, 0.050, -0.010)),
-    "ots_monitor":  (c_ots,  ots_base,  (-0.035, -0.055, -0.008)),
-    "office_wide":  (c_wide, wide_base, (-0.035, 0.070, -0.010)),
-    "nina_cu":      (c_cu,   cu_base,   (-0.018, 0.060,  0.003)),
-    "nina_cu_explain": (c_exp, exp_base, (-0.015, 0.045, 0.002)),
+    "nina_hero":       (c_hero, hero_base, (-0.012, 0.045,  0.002)),
+    "boss_speaker":    (c_boss, boss_base, (-0.015, 0.035, -0.006)),
+    "ots_monitor":     (c_ots,  ots_base,  (-0.020, -0.035, -0.005)),
+    "office_wide":     (c_wide, wide_base, (-0.020, 0.045, -0.006)),
+    "nina_cu":         (c_cu,   cu_base,   (-0.010, 0.045,  0.002)),
+    "nina_cu_explain": (c_exp,  exp_base,  (-0.010, 0.040,  0.002)),
 }
 
 # Build timeline markers + living camera drift + optional Rack Focus keyframes automatically!

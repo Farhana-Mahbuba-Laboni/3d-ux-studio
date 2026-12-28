@@ -1,7 +1,9 @@
 """Audio mastering and cue generator for 3D UX Shorts.
 
 Reads an episode.json config and outputs:
-  - master_48k.wav (48 kHz stereo: Boss intercom EQ, chime, clean Nina voice, office ambience)
+  - master_48k.wav (48 kHz stereo: Boss speakerphone EQ, zero-delay intercom chime,
+    clean Nina voice, UI slash/pop SFX synced to UX overlays, office ambience,
+    and optional low-volume lo-fi bed)
   - cues.json (30 fps boss_led_frames, nina_lipsync envelope, shifted subtitles and windows)
 
 Usage:
@@ -11,6 +13,7 @@ import argparse
 import json
 import math
 import os
+import random
 import struct
 import subprocess
 import wave
@@ -64,10 +67,13 @@ def main():
         ep = json.load(f)
 
     src_audio = ep["audio_path"]
-    lead_in = float(ep.get("lead_in_sec", 0.30))
-    tail_pad = float(ep.get("tail_pad_sec", 0.65))
+    # Zero-delay Frame-0 Shorts pacing: speech starts at ~0.05s, tight 0.18s loopable ending
+    lead_in = float(ep.get("lead_in_sec", 0.05))
+    tail_pad = float(ep.get("tail_pad_sec", 0.18))
     amb_path = ep.get("ambience_path")
     amb_db = float(ep.get("ambience_db", -28.0))
+    music_path = ep.get("music_path")
+    music_db = float(ep.get("music_db", -26.0))
 
     raw_wav = os.path.join(args.out_dir, "raw_48k.wav")
     spk_wav = os.path.join(args.out_dir, "boss_spk_48k.wav")
@@ -110,10 +116,9 @@ def main():
             boss_track[idx] = spk_s[i] * bm
             nina_track[idx] = raw_s[i] * nm
 
-    # Crisp 2-tone modern office intercom chime at 0.04s + subtle click-off after final Boss line
     sfx_track = [0.0] * total_n
 
-    def add_beep(start_t, freq, dur, amp=0.14):
+    def add_beep(start_t, freq, dur, amp=0.12):
         s0 = int(start_t * SR)
         sn = int(dur * SR)
         for k in range(sn):
@@ -122,12 +127,55 @@ def main():
                 env = math.sin(math.pi * (k / sn)) ** 0.65
                 sfx_track[s0 + k] += (math.sin(math.tau * freq * tk) + 0.18 * math.sin(math.tau * freq * 2.0 * tk)) * env * amp
 
-    if boss_wins:
-        add_beep(0.04, 660.0, 0.09, amp=0.13)
-        add_beep(0.13, 880.0, 0.12, amp=0.15)
-        add_beep(lead_in + boss_wins[-1][1] + 0.05, 520.0, 0.07, amp=0.07)
+    def add_ui_pop(start_t, freq_lo=420.0, freq_hi=680.0, dur=0.075, amp=0.08):
+        """Subtle tactile pop when an editorial UX title appears."""
+        s0 = int(start_t * SR)
+        sn = int(dur * SR)
+        phase = 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                p = k / max(1, sn - 1)
+                f = freq_lo + (freq_hi - freq_lo) * (1.0 - (1.0 - p) ** 2)
+                phase += math.tau * f / SR
+                env = math.sin(math.pi * p) * ((1.0 - p) ** 0.5)
+                sfx_track[s0 + k] += math.sin(phase) * env * amp
 
-    # Real recorded twilight office room ambience (e.g., quiet HVAC Clip 2) OR subtle warm Rhodes fallback
+    def add_crimson_slash_sfx(start_t, dur=0.14, amp=0.095):
+        """Crisp subtle 90s film-wipe / ink slash + warm harmonic resolve on switch_sec."""
+        s0 = int(start_t * SR)
+        sn = int(dur * SR)
+        rng = random.Random(int(start_t * 1000))
+        prev = 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                p = k / max(1, sn - 1)
+                # Filtered crisp paper/brush whoosh
+                white = rng.uniform(-1.0, 1.0)
+                bp = white - prev * 0.65
+                prev = white * 0.55 + prev * 0.45
+                env = (math.sin(math.pi * p) ** 1.3) * (1.0 - 0.35 * p)
+                # Tiny warm bell resolve at end of slash
+                tk = k / SR
+                bell = math.sin(math.tau * 784.0 * tk) * math.exp(-tk * 22.0) * 0.45
+                sfx_track[s0 + k] += (bp * 0.38 * env + bell) * amp
+
+    # Quick intercom chime layered UNDER opening word (zero pre-speech delay!)
+    if boss_wins:
+        add_beep(0.02, 660.0, 0.07, amp=0.09)
+        add_beep(0.09, 880.0, 0.09, amp=0.10)
+        add_beep(lead_in + boss_wins[-1][1] + 0.04, 520.0, 0.06, amp=0.06)
+
+    # Sync crisp subtle SFX to Option B UX title entrances and crimson slash switches
+    for card in ep.get("ux_cards", []):
+        cst = float(card["start"]) + lead_in
+        add_ui_pop(cst)
+        sw = card.get("switch_sec")
+        if sw is not None:
+            sw_t = float(sw) + lead_in
+            if sw_t <= float(card["end"]) + lead_in:
+                add_crimson_slash_sfx(sw_t)
+
+    # Office room ambience
     amb_l = [0.0] * total_n
     amb_r = [0.0] * total_n
     if amb_path and os.path.exists(amb_path):
@@ -141,38 +189,39 @@ def main():
         peak_amb = max((abs(x) for x in amb_s), default=1.0) or 1.0
         gain = (10.0 ** (amb_db / 20.0)) / peak_amb
         for i in range(min(total_n, len(amb_s))):
-            fade = min(1.0, i / (SR * 0.25)) * min(1.0, (total_n - i) / (SR * 0.25))
+            fade = min(1.0, i / (SR * 0.15)) * min(1.0, (total_n - i) / (SR * 0.12))
             val = amb_s[i] * gain * fade
             amb_l[i] = val
             amb_r[i] = val
-    else:
-        # Subtle warm twilight Rhodes triad bed (-28 dB)
-        chords = [
-            (0.0, total_dur * 0.35, [174.61, 220.00, 261.63, 329.63]),
-            (total_dur * 0.35, total_dur * 0.70, [164.81, 196.00, 246.94, 293.66]),
-            (total_dur * 0.70, total_dur * 0.92, [146.83, 174.61, 220.00, 261.63]),
-        ]
-        for cs, ce, freqs in chords:
-            i0, i1 = int(cs * SR), min(total_n, int(ce * SR))
-            for i in range(i0, i1):
-                t = i / SR
-                env = min(1.0, (t - cs) / 0.35) * min(1.0, (ce - t) / 0.65)
-                s = sum(math.sin(math.tau * f * t + fi * 0.4) for fi, f in enumerate(freqs)) * (0.28 / len(freqs))
-                amb_l[i] += s * env * 0.065
-                amb_r[i] += s * env * 0.062
+
+    # Optional quiet background lo-fi music track (-26 dB)
+    if music_path and os.path.exists(music_path):
+        mus_wav = os.path.join(args.out_dir, "music_48k.wav")
+        subprocess.run(
+            ["ffmpeg", "-y", "-stream_loop", "-1", "-i", music_path, "-t", f"{total_dur:.3f}",
+             "-af", "highpass=f=50,lowpass=f=6500", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", mus_wav],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        mus_s = read_wav_f32(mus_wav)
+        peak_m = max((abs(x) for x in mus_s), default=1.0) or 1.0
+        mgain = (10.0 ** (music_db / 20.0)) / peak_m
+        for i in range(min(total_n, len(mus_s))):
+            fade = min(1.0, i / (SR * 0.25)) * min(1.0, (total_n - i) / (SR * 0.20))
+            val = mus_s[i] * mgain * fade
+            amb_l[i] += val
+            amb_r[i] += val
 
     master_l = [0.0] * total_n
     master_r = [0.0] * total_n
     for i in range(total_n):
-        ml = nina_track[i] * 0.96 + boss_track[i] * 0.84 + sfx_track[i] * 0.88 + amb_l[i]
-        mr = nina_track[i] * 0.96 + boss_track[i] * 1.02 + sfx_track[i] * 1.02 + amb_r[i]
+        ml = nina_track[i] * 0.96 + boss_track[i] * 0.86 + sfx_track[i] * 0.90 + amb_l[i]
+        mr = nina_track[i] * 0.96 + boss_track[i] * 1.02 + sfx_track[i] * 1.00 + amb_r[i]
         master_l[i] = math.tanh(ml * 1.05) * 0.94
         master_r[i] = math.tanh(mr * 1.05) * 0.94
 
     master_wav = os.path.join(args.out_dir, "master_48k.wav")
     write_wav_stereo(master_wav, master_l, master_r)
 
-    # Frame-by-frame Boss LED envelope & Nina audio RMS envelope
     win_samps = int(SR / FPS)
     boss_rms_all, nina_rms_all = [], []
     for fr in range(total_frames):
@@ -191,7 +240,7 @@ def main():
     for fr in range(total_frames):
         t = fr / FPS
         t_orig = t - lead_in
-        if 0.04 <= t <= 0.30 and boss_wins:
+        if 0.02 <= t <= 0.18 and boss_wins:
             led = 1.0
         elif any(a <= t_orig <= b for a, b in boss_wins):
             norm = min(1.0, (boss_rms_all[fr] / (b_peak * 0.65)) ** 0.65)
