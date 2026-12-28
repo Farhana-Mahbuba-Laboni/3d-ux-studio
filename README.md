@@ -42,23 +42,24 @@ Each episode is defined by a small `episode.json` file plus a raw voice recordin
 ```json
 {
   "lighting_mood": "twilight",
+  "visual_style": "perfect_blue",
   "monitor_ui_png": "./assets/ep01_8plans_screen.png",
   "hook_pill": {
-    "kicker": "EP 01 · UX PSYCHOLOGY",
-    "text": "Why more options kill sales."
+    "kicker": "UX CASE FILE",
+    "lines": ["8 PLANS KILLED", "THEIR SIGN-UPS."]
   },
   "shots": [
-    { "start_sec": 0.0,  "cam": "boss_speaker",    "posture": "typing" },
-    { "start_sec": 7.8,  "cam": "ots_monitor",     "posture": "idle"   },
-    { "start_sec": 10.4, "cam": "boss_speaker",    "rack_to_nina": [10.6, 14.5] },
-    { "start_sec": 15.6, "cam": "nina_cu_explain", "look": "camera" }
+    { "start_sec": 0.0,  "cam": "nina_hero",       "posture": "typing", "look": "monitor", "typing_end_sec": 2.35, "speaker_mood": "crimson" },
+    { "start_sec": 7.55, "cam": "ots_monitor",     "posture": "idle",   "look": "monitor", "speaker_mood": "crimson" },
+    { "start_sec": 14.4, "cam": "boss_puck_tight", "posture": "idle",   "look": "camera",  "speaker_mood": "crimson" },
+    { "start_sec": 15.4, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera",  "speaker_mood": "teal" }
   ],
   "ux_cards": [
     {
-      "badge": "HICK'S LAW",
-      "title": "Simplify to boost sign-ups",
-      "before_stat": "8 Plans", "after_stat": "3 Plans",
-      "switch_sec": 22.75
+      "mode": "grid_before_to_after",
+      "badge": "UX CASE FILE", "law": "HICK'S LAW",
+      "title_lines": ["CUT 8 PLANS TO 3."],
+      "before_count": 8, "after_count": 3, "highlight_tag": "[ MAIN PICK ]"
     }
   ]
 }
@@ -75,7 +76,7 @@ See the annotated timing, dialogue lines, mood timeline, and UX card config in <
     <h4>2. Rendered 1080&times;1920 Output</h4>
     <img src="./docs/showcase/ep01_preview.gif" width="290" alt="Episode 1 Hick's Law rendered preview" />
     <br />
-    <sub><i>Highlight loop: speakerphone EQ, over-the-shoulder monitor, rack focus, and above-head Hick's Law card.</i></sub>
+    <sub><i>Highlight loop: opening hook &amp; typing turn, over-the-shoulder monitor, glowing glass Lightboard sketch, crimson-to-gold fix reveal, and final smirk.</i></sub>
   </td>
 </tr>
 </table>
@@ -84,7 +85,7 @@ See the annotated timing, dialogue lines, mood timeline, and UX card config in <
 
 ## Camera Rig
 
-Five cameras are set up in Python inside the locked office scene (`nina_ux_office.blend`). Every cut adds gentle push-in drift via `add_living_camera_drift()` so shots do not feel frozen, while desk props stay in the same physical coordinates across all five angles.
+Nine telephoto cinema cameras are set up in Python inside the locked office scene (`nina_ux_office.blend`): `nina_hero`, `nina_cu_explain`, `nina_cu`, `nina_side_profile`, `desk_overhead_angle`, `boss_speaker` (with optional `focus_on_nina` or `rack_to_nina`), `boss_puck_tight`, `ots_monitor`, and `office_wide`. Every cut adds subtle push-in drift via `add_living_camera_drift()`, while desk props and step-held speakerphone mood colors (`crimson` vs. `teal`) stay physically consistent across angles.
 
 <div align="center">
   <img src="./docs/showcase/camera_rig_5panel.jpg" width="100%" alt="Five fixed camera angles in the locked 3D office scene" />
@@ -108,7 +109,7 @@ The first test pass took almost 32 minutes on a laptop and had stiff faces, floa
 <div align="center">
   <img src="./docs/showcase/ep01_storyboard_qa.jpg" width="88%" alt="Episode 1 6-panel QA contact sheet" />
   <br />
-  <sub><i>Generated on every composite pass to check hook card padding, torso turn, rack focus, amber card state switch, and caption clearance before exporting.</i></sub>
+  <sub><i>Generated on every composite pass to check hook headline, monitor UI, speakerphone turn, glowing Lightboard sketch, final smirk, and caption clearance before exporting.</i></sub>
 </div>
 </details>
 
@@ -131,15 +132,15 @@ flowchart LR
 ```
 
 ### Mood state machine & lip-sync (`scripts/vrm_mood_engine.py`)
-VRoid characters snap back to blank neutral if shape keys are driven independently per beat. `vrm_mood_engine.py` tracks active mood presets (`working_focused`, `relieved_happy`, `bracing_suspicious`, `upset_exasperated`, `flat_deadpan` with dimmed eye highlights) across cuts using 12 to 16 frame cubic ramps.
+VRoid characters snap back to blank neutral if shape keys are driven independently per beat. `vrm_mood_engine.py` tracks active mood presets (`working_focused`, `curious_skeptical`, `earnest_explain`, `relieved_happy`, `bracing_suspicious`, `smug_smirk`, `upset_exasperated`, `flat_deadpan`) across cuts using cubic ramps and holds per-shot gaze steady to prevent unwanted eye drift.
 
-For lip-sync, a grapheme-to-viseme aligner combines the written English line with the 30 fps speech RMS envelope to key `A/I/U/E/O/Close` shape keys. Narrow vowels include a vertical jaw component so mouth motion reads clearly on phone screens, bilabial `M/B/P` closures cap at 2 frames, resting frown keys mute during speech, and blinks use `max(mood_close, blink)` so half-lidded expressions stay intact. Secondary motion layers 0.25 Hz chest breathing, subtle head/eye tracking, a 12.5&deg; torso turn toward the speakerphone (locked to 0&deg; while typing), and velocity-lagged `J_Sec_Hair*` ponytail movement.
+For lip-sync, a grapheme-to-viseme aligner combines the written English line with the 30 fps speech RMS envelope to key `A/I/U/E/O/Close` shape keys. Narrow vowels include a vertical jaw component so mouth motion reads clearly on phone screens, bilabial `M/B/P` closures cap at 2 frames, resting frown keys mute during speech, and blinks use `max(mood_close, blink)` so half-lidded expressions stay intact. Secondary motion layers subtle chest breathing (letting Mixamo idle breathing drive naturally without cloth jiggle), smooth mid-shot `look_changes` toward the speakerphone, and velocity-lagged `J_Sec_Hair*` ponytail movement.
 
 ### Mixamo to VRM retargeting (`scripts/render_nina_episode.py`)
-Standard `Without Skin` Mixamo `.fbx` clips are retargeted onto VRM 0.0 bones using world-space rest-to-animated quaternion deltas (`dw = m_anim_world @ m_rest_world.inverted()`) solved parent-to-child to avoid twisted wrists. Typing loops ping-pong on the home row, and posture changes (`typing` vs. `idle`) only happen on camera cuts so hands do not clip through the desk mid-shot.
+Standard `Without Skin` Mixamo `.fbx` clips are retargeted onto VRM 0.0 / 1.0 bones using world-space rest-to-animated quaternion deltas (`dw = m_anim_world @ m_rest_world.inverted()`) solved parent-to-child to avoid twisted wrists. Typing loops ping-pong on the home row with `typing_end_sec` key-rest support, and posture changes (`typing` vs. `idle`) only happen on camera cuts so hands never clip through the desk mid-shot.
 
-### Overlay cards & captions (`scripts/composite_nina_episode.py`)
-The compositor upscales `810×1440` JPEGs to `1080×1920` via Lanczos and draws hook cards and floating above-head UX cards using a dark charcoal surface (`#20232E`), hairline rim borders, and a single warm amber accent (`#F7BE54`) for the solution state. When a card is on screen, captions automatically drop below Nina's chin so text never covers her face.
+### 35mm optical pass, glowing Lightboard & captions (`scripts/composite_nina_episode.py`)
+The compositor upscales `810×1440` JPEGs to `1080×1920` via Lanczos, applies a 1997 cel-anime 35mm optical pass (subtle `1 px` RGB chromatic fringe, midnight cobalt shadow lift, crimson/teal atmosphere, light-only halation, and animated film grain), and draws transparent above-head **glowing Lightboard** diagrams (`Futura Condensed` headlines, `Menlo` monospace tags, stroke-by-stroke wireframe boxes with 5 fps anime line-boil, crimson `X` slash, and warm gold `[ MAIN PICK ]` loop) synced to acoustic keyboard typing and glass-marker SFX in `prepare_nina_audio.py`, paired with sharp-corner Criterion ivory subtitles.
 
 ---
 

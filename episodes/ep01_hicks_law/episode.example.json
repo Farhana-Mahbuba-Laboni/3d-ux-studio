@@ -2,22 +2,24 @@
   "audio_path": "./assets/ep01_voice.mp3",
   "ambience_path": "./assets/office_twilight_ambience.mp3",
   "ambience_db": -28.0,
-  "lead_in_sec": 0.30,
-  "tail_pad_sec": 0.55,
+  "lead_in_sec": 0.05,
+  "tail_pad_sec": 0.25,
   "lighting_mood": "twilight",
+  "visual_style": "perfect_blue",
   "monitor_ui_png": "./assets/ep01_8plans_screen.png",
   "hook_pill": {
-    "kicker": "EP 01  ·  UX PSYCHOLOGY",
-    "text": "Why more options kill sales.",
+    "kicker": "UX CASE FILE",
+    "text": "8 plans killed their sign-ups.",
+    "lines": ["8 PLANS KILLED", "THEIR SIGN-UPS."],
     "start": 0.0,
-    "end": 2.6
+    "end": 2.35,
+    "y": 176
   },
   "dialogue": [
     {
       "start": 0.00, "end": 2.25, "speaker": "Boss",
       "text": "Nina, we added eight pricing plans last week",
-      "lines": ["Nina, we added EIGHT", "pricing plans last week"],
-      "hl": "EIGHT"
+      "lines": ["Nina, we added eight", "pricing plans last week"]
     },
     {
       "start": 2.26, "end": 3.88, "speaker": "Boss",
@@ -52,8 +54,7 @@
     {
       "start": 12.00, "end": 14.16, "speaker": "Nina",
       "text": "Too many choices just make people freeze.",
-      "lines": ["Too many choices just", "make people FREEZE."],
-      "hl": "FREEZE."
+      "lines": ["Too many choices just", "make people freeze."]
     },
     {
       "start": 14.50, "end": 15.22, "speaker": "Boss",
@@ -63,8 +64,7 @@
     {
       "start": 15.56, "end": 17.38, "speaker": "Nina",
       "text": "Yeah, it's called Hick's Law.",
-      "lines": ["Yeah, it's called", "HICK'S LAW."],
-      "hl": "HICK'S LAW."
+      "lines": ["Yeah, it's called", "Hick's Law."]
     },
     {
       "start": 17.90, "end": 20.85, "speaker": "Nina",
@@ -79,8 +79,7 @@
     {
       "start": 22.60, "end": 25.32, "speaker": "Nina",
       "text": "Drop it to three and highlight one as the main pick.",
-      "lines": ["Drop it to THREE and highlight", "one as the main pick."],
-      "hl": "THREE"
+      "lines": ["Drop it to three and highlight", "one as the main pick."]
     },
     {
       "start": 25.84, "end": 28.54, "speaker": "Boss",
@@ -94,51 +93,58 @@
     }
   ],
   "moods": [
-    { "start_sec": 0.0,  "mood": "working_focused",    "blend_frames": 1 },
-    { "start_sec": 5.1,  "mood": "bracing_suspicious", "blend_frames": 12 },
-    { "start_sec": 10.2, "mood": "working_focused",    "blend_frames": 14 },
-    { "start_sec": 22.6, "mood": "relieved_happy",     "blend_frames": 14 }
+    { "start_sec": 0.0,   "mood": "working_focused",    "blend_frames": 1 },
+    { "start_sec": 4.9,   "mood": "curious_skeptical",  "blend_frames": 9 },
+    { "start_sec": 6.0,   "mood": "bracing_suspicious", "blend_frames": 10 },
+    { "start_sec": 10.1,  "mood": "earnest_explain",    "blend_frames": 12 },
+    { "start_sec": 12.0,  "mood": "bracing_suspicious", "blend_frames": 10 },
+    { "start_sec": 15.05, "mood": "earnest_explain",    "blend_frames": 6 },
+    { "start_sec": 22.4,  "mood": "relieved_happy",     "blend_frames": 10 },
+    { "start_sec": 28.3,  "mood": "smug_smirk",         "blend_frames": 8 }
   ],
   "shots": [
-    { "start_sec": 0.00,  "cam": "boss_speaker",    "posture": "typing", "look": "speaker" },
-    { "start_sec": 5.35,  "cam": "nina_cu",         "posture": "idle",   "look": "speaker", "head_roll": 3.5 },
-    { "start_sec": 7.80,  "cam": "ots_monitor",     "posture": "idle",   "look": "monitor" },
-    { "start_sec": 10.40, "cam": "boss_speaker",    "posture": "idle",   "look": "speaker", "rack_to_nina": [10.65, 14.55] },
-    { "start_sec": 15.65, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera" },
-    { "start_sec": 21.35, "cam": "office_wide",     "posture": "idle",   "look": "speaker" },
-    { "start_sec": 22.75, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera" },
-    { "start_sec": 25.65, "cam": "boss_speaker",    "posture": "idle",   "look": "speaker" },
-    { "start_sec": 28.95, "cam": "nina_cu",         "posture": "idle",   "look": "camera",  "head_roll": 2.5 }
+    {
+      "start_sec": 0.00, "cam": "nina_hero", "posture": "typing",
+      "look": "monitor", "typing_end_sec": 2.35, "speaker_mood": "crimson",
+      "look_changes": [{ "at_sec": 2.20, "look": "speaker", "blend_sec": 0.45 }]
+    },
+    { "start_sec": 5.10,  "cam": "nina_cu",         "posture": "idle", "look": "speaker",    "speaker_mood": "crimson", "head_roll": 5.0 },
+    { "start_sec": 7.55,  "cam": "ots_monitor",     "posture": "idle", "look": "monitor",    "speaker_mood": "crimson" },
+    { "start_sec": 10.15, "cam": "boss_speaker",    "posture": "idle", "look": "speaker",    "speaker_mood": "crimson", "focus_on_nina": true, "head_roll": -3.5 },
+    { "start_sec": 14.42, "cam": "boss_puck_tight", "posture": "idle", "look": "camera",     "speaker_mood": "crimson" },
+    { "start_sec": 15.40, "cam": "nina_cu_explain", "posture": "idle", "look": "camera",     "speaker_mood": "teal" },
+    { "start_sec": 21.10, "cam": "nina_hero",       "posture": "idle", "look": "speaker",    "speaker_mood": "crimson" },
+    { "start_sec": 22.50, "cam": "nina_cu_explain", "posture": "idle", "look": "camera",     "speaker_mood": "teal" },
+    { "start_sec": 25.40, "cam": "nina_hero",       "posture": "idle", "look": "speaker",    "speaker_mood": "teal" },
+    { "start_sec": 28.70, "cam": "nina_cu",         "posture": "idle", "look": "side_smirk", "speaker_mood": "teal", "head_roll": 5.0 }
   ],
   "ux_cards": [
     {
-      "start": 15.80,
-      "end": 21.30,
-      "switch_sec": 99.0,
-      "y": 195,
-      "badge": "HICK'S LAW",
-      "title": "More choices = slower decisions",
-      "before_label": "BEFORE",
-      "before_stat": "8 Plans",
-      "before_note": "Decision paralysis",
-      "after_label": "THE FIX",
-      "after_stat": "3 Plans",
-      "after_note": "1 clear main pick"
+      "start": 15.55,
+      "end": 21.05,
+      "mode": "grid_before",
+      "badge": "UX CASE FILE",
+      "law": "HICK'S LAW",
+      "title_lines": ["TOO MANY CHOICES", "MAKE USERS FREEZE."],
+      "underline_word": "FREEZE.",
+      "box_count": 8,
+      "count_label": "08 PLANS",
+      "tag_label": "DECISION PARALYSIS"
     },
     {
-      "start": 22.75,
-      "end": 25.65,
-      "switch_sec": 22.75,
-      "y": 195,
-      "badge": "HICK'S LAW",
-      "title": "Simplify to boost sign-ups",
-      "before_label": "BEFORE",
-      "before_stat": "8 Plans",
-      "before_note": "Decision paralysis",
-      "after_label": "THE FIX",
-      "after_stat": "3 Plans",
-      "after_note": "1 clear main pick"
+      "start": 22.50,
+      "end": 25.38,
+      "mode": "grid_before_to_after",
+      "badge": "UX CASE FILE",
+      "law": "HICK'S LAW",
+      "title_lines": ["CUT 8 PLANS TO 3."],
+      "underline_word": "3.",
+      "before_count": 8,
+      "after_count": 3,
+      "before_label": "08 PLANS",
+      "after_label": "03 PLANS",
+      "highlight_tag": "[ MAIN PICK ]"
     }
   ],
-  "slow_blink_sec": 26.8
+  "slow_blink_sec": 26.6
 }
