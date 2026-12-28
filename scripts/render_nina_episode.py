@@ -249,12 +249,13 @@ typing_deltas = sample_mixamo_clip(TYPING_FBX, SAMPLE_FRAMES, pingpong_span=87)
 idle_deltas = sample_mixamo_clip(IDLE_FBX, SAMPLE_FRAMES)
 
 # Look target presets: (head_pitch, head_yaw, head_roll), (eye_pitch, eye_yaw), torso_yaw_deg
-# Positive torso_yaw turns chest & shoulders cleanly toward Boss speakerphone (+X, viewer's right)!
+# Verified VRM world axes: +torso_yaw / +head_yaw / +eye_yaw ALL turn cleanly toward +X (Boss speakerphone)!
 LOOK_PRESETS = {
-    "monitor": ((4.5,  10.0,  0.0), (3.0,  6.0),  -4.0),
-    "speaker": ((4.5, -15.0,  2.5), (5.5, -8.5), +24.0),  # clear 24 deg torso turn angling directly toward speaker!
-    "camera":  ((1.0,   4.0,  0.0), (-1.5, 2.0),  +3.0),  # dead-center lens lock!
-    "ceiling": ((-9.0,  0.0,  2.0), (-7.0, 0.0),  +4.0),  # tired sigh glance up!
+    "monitor":    ((5.0, -12.0,  0.0), (4.0,  -8.0),  -6.0),
+    "speaker":    ((7.5, +14.0, -2.0), (8.0, +10.0), +22.0),  # torso + chin + eyes ALL lock directly onto speaker!
+    "camera":     ((1.0,  +2.0,  0.0), (-1.0, +1.0),  +2.0),
+    "side_smirk": ((1.5,  -8.0, +4.5), (+1.5, +13.0), +4.0),  # reference-matched playful side-eye smirk!
+    "ceiling":    ((-9.0,  0.0,  2.0), (-7.0,  0.0),  +4.0),
 }
 
 # Build smooth head, eye, and subtle upper-torso keyframes automatically from dialogue + shots!
@@ -358,11 +359,11 @@ bake_eyes_breathing_and_hair_physics(
 typing_frs = [fr for fr in SAMPLE_FRAMES if posture_for_frame(fr) == "typing"]
 if typing_frs:
     tip_bones = [
-        "J_Bip_L_Index2", "J_Bip_L_Middle2", "J_Bip_L_Ring2",
-        "J_Bip_R_Index2", "J_Bip_R_Middle2", "J_Bip_R_Ring2",
+        "J_Bip_L_Index2", "J_Bip_L_Middle2", "J_Bip_L_Ring2", "J_Bip_L_Little2",
+        "J_Bip_R_Index2", "J_Bip_R_Middle2", "J_Bip_R_Ring2", "J_Bip_R_Little2",
     ]
     min_tip_z = 999.0
-    xs_all, ys_all = [], []
+    min_x, max_x, ys_all = 999.0, -999.0, []
     for tfr in typing_frs[::2]:
         scene.frame_set(tfr)
         bpy.context.view_layer.update()
@@ -371,20 +372,21 @@ if typing_frs:
             if pb:
                 wpos = nina_arm.matrix_world @ pb.tail
                 min_tip_z = min(min_tip_z, wpos.z)
-                xs_all.append(wpos.x)
+                min_x = min(min_x, wpos.x)
+                max_x = max(max_x, wpos.x)
                 ys_all.append(wpos.y)
-    # Top of Keyboard_Keys_Merged sits at ~0.770m when kb_pivot.z = 0.746 -> keep lowest fingertip cleanly >= 0.782m!
+    # Top of Keyboard_Keys_Merged sits at ~0.770m when kb_pivot.z = 0.746 -> keep lowest fingertip cleanly >= 0.784m!
     target_min_z = 0.784
     if min_tip_z < 900.0:
         dz_nina = max(-0.025, min(0.055, target_min_z - min_tip_z))
         nina_arm.location.z += dz_nina
         bpy.context.view_layer.update()
-        avg_x = sum(xs_all) / max(1, len(xs_all))
+        mid_x = 0.5 * (min_x + max_x)
         avg_y = sum(ys_all) / max(1, len(ys_all))
         kb_pivot = bpy.data.objects.get("Keyboard_Pivot")
         if kb_pivot:
-            # Place keycaps cleanly centered under fingertips (+0.014 toward Nina) and slightly recessed if still close
-            kb_pivot.location = Vector((avg_x, avg_y + 0.014, 0.742))
+            # Center full-size widened keyboard strictly on the exact midpoint between outermost left & right pinkies!
+            kb_pivot.location = Vector((mid_x, avg_y + 0.014, 0.742))
 
 scene.frame_set(min(TOTAL_FRAMES, 60))
 bpy.context.view_layer.update()

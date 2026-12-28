@@ -165,6 +165,40 @@ def main():
         add_beep(0.09, 880.0, 0.09, amp=0.10)
         add_beep(lead_in + boss_wins[-1][1] + 0.04, 520.0, 0.06, amp=0.06)
 
+    # Cozy soft mechanical keyboard typing SFX during any shot with "posture": "typing"
+    def add_key_click(start_t, pitch_hz=1850.0, amp=0.055):
+        s0 = int(start_t * SR)
+        sn = int(0.024 * SR)
+        rng_k = random.Random(int(start_t * 10000))
+        prev = 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                tk = k / SR
+                # Soft tactile switch thock (low thump + muted crisp top click)
+                noise = rng_k.uniform(-1.0, 1.0)
+                hp = noise - prev * 0.72
+                prev = noise * 0.5 + prev * 0.5
+                thock = math.sin(math.tau * 310.0 * tk) * math.exp(-tk * 145.0) * 0.55
+                tick = (math.sin(math.tau * pitch_hz * tk) * 0.35 + hp * 0.45) * math.exp(-tk * 260.0)
+                sfx_track[s0 + k] += (thock + tick) * amp
+
+    shots_cfg = ep.get("shots", [])
+    if ep.get("typing_sfx", True) and shots_cfg:
+        rng_t = random.Random(404)
+        for si, sh in enumerate(shots_cfg):
+            if sh.get("posture") != "typing":
+                continue
+            t_start = float(sh.get("start_sec", 0.0)) + 0.14
+            t_end = (float(shots_cfg[si + 1]["start_sec"]) if si + 1 < len(shots_cfg) else total_dur) - 0.12
+            cur = t_start
+            while cur < t_end:
+                # Natural human typing bursts (tiny irregular intervals + occasional brief thought pause)
+                add_key_click(cur, pitch_hz=rng_t.uniform(1500.0, 2200.0), amp=rng_t.uniform(0.036, 0.062))
+                step_dt = rng_t.uniform(0.085, 0.165)
+                if rng_t.random() < 0.16:
+                    step_dt += rng_t.uniform(0.18, 0.32)
+                cur += step_dt
+
     # Sync crisp subtle SFX to Option B UX title entrances and crimson slash switches
     for card in ep.get("ux_cards", []):
         cst = float(card["start"]) + lead_in

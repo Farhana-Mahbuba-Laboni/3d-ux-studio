@@ -63,14 +63,12 @@ MOOD_PRESETS: Dict[str, Dict[str, Dict[str, float]]] = {
     },
     "smug_smirk": {
         "upper": {
-            "Fcl_BRW_Fun": 0.62,
-            "Fcl_EYE_Close": 0.26,
-            "Fcl_EYE_Fun": 0.38,
+            "Fcl_BRW_Smirk": 0.90,
+            "Fcl_EYE_Close_L": 0.13,
+            "Fcl_EYE_Fun": 0.14,
         },
         "mouth": {
-            "Fcl_MTH_Fun": 0.88,
-            "Fcl_MTH_Joy": 0.34,
-            "Fcl_MTH_Up": 0.34,
+            "Fcl_MTH_Smirk": 1.00,
         },
     },
     "relieved_happy": {
@@ -546,7 +544,8 @@ def bake_eyes_breathing_and_hair_physics(
             epitch -= 1.2 * dp
         epitch += 0.45 * math.sin(t * 1.15)
         eyaw += 0.55 * math.cos(t * 0.80)
-        eq = Euler((math.radians(epitch), math.radians(eyaw), 0.0), 'XYZ').to_quaternion()
+        # VRM eye bone axes (verified): +X = pitch down, -Z = yaw right (+X speaker), +Z = yaw left (-X monitor)
+        eq = Euler((math.radians(epitch), 0.0, math.radians(-eyaw)), 'XYZ').to_quaternion()
         for pe in pb_eyes:
             pe.rotation_quaternion = eq
             pe.keyframe_insert(data_path="rotation_quaternion", frame=fr)
