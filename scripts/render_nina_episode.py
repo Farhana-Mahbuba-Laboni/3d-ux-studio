@@ -543,14 +543,14 @@ c_exp.data.dof.focus_object = focus_empty
 c_exp.data.dof.aperture_fstop = 4.5
 point_at(c_exp, (eyes_mid.x - 0.01, eyes_mid.y, eyes_mid.z + 0.16))
 
-# Sharp Frame-0 Composed 68mm Desk Hero (Nina + crimson speaker + keyboard framed cleanly, desk cropped neat!)
-hero_base = (0.34, -2.35, eyes_mid.z + 0.02)
+# Sharp Frame-0 Composed 68mm Desk Hero (Nina + full crimson speaker + keyboard framed cleanly!)
+hero_base = (0.40, -2.42, eyes_mid.z + 0.02)
 c_hero.location = Vector(hero_base)
-c_hero.data.lens = 68.0
+c_hero.data.lens = 64.0
 c_hero.data.dof.use_dof = True
 c_hero.data.dof.focus_object = focus_empty
 c_hero.data.dof.aperture_fstop = 7.1
-point_at(c_hero, (eyes_mid.x + 0.04, eyes_mid.y - 0.22, eyes_mid.z - 0.07))
+point_at(c_hero, (eyes_mid.x + 0.08, eyes_mid.y - 0.22, eyes_mid.z - 0.07))
 
 # Calm, hypnotic slow cinema creep drift (zero frantic whip-zooms!)
 CAM_MAP = {
