@@ -534,16 +534,14 @@ def bake_eyes_breathing_and_hair_physics(
     for fr in sample_frs:
         t = fr / float(fps)
 
-        # 1. Eye-line tracking + lively natural thinking micro-darts (kills robotic staring!)
+        # 1. Eye-line tracking + subtle horizontal thinking micro-glance (NEVER pitch upward = zero eye-roll!)
         epitch, eyaw = eval_smooth_keyframes(fr, eye_keyframes)
-        # Occasional brief thinking eye-dart every ~2.6s (0.35s duration)
-        dart_cyc = (t % 2.65)
-        if 1.10 <= dart_cyc <= 1.48:
-            dp = math.sin(math.pi * (dart_cyc - 1.10) / 0.38)
-            eyaw += 2.8 * dp * (1.0 if int(t // 2.65) % 2 == 0 else -1.0)
-            epitch -= 1.2 * dp
-        epitch += 0.45 * math.sin(t * 1.15)
-        eyaw += 0.55 * math.cos(t * 0.80)
+        dart_cyc = (t % 3.10)
+        if 1.25 <= dart_cyc <= 1.60:
+            dp = math.sin(math.pi * (dart_cyc - 1.25) / 0.35)
+            eyaw += 1.4 * dp * (1.0 if int(t // 3.10) % 2 == 0 else -1.0)
+        epitch += 0.25 * math.sin(t * 1.05)
+        eyaw += 0.45 * math.cos(t * 0.78)
         # VRM eye bone axes (verified): +X = pitch down, -Z = yaw right (+X speaker), +Z = yaw left (-X monitor)
         eq = Euler((math.radians(epitch), 0.0, math.radians(-eyaw)), 'XYZ').to_quaternion()
         for pe in pb_eyes:

@@ -72,8 +72,7 @@ NINA_DIALOGUE = [s for s in SUBS if s["speaker"].lower() != "boss"]
 NINA_LIP, SPEECH_ENERGY = align_dialogue_visemes(TOTAL_FRAMES, FPS, RAW_NINA_LIP, NINA_DIALOGUE)
 
 BLEND_IN = ep.get("blend_set", os.path.join(ASSET_DIR, "nina_ux_office.blend"))
-DEFAULT_MIXAMO_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "local_studio", "mixamo")
-MIXAMO_DIR = ep.get("mixamo_dir", DEFAULT_MIXAMO_DIR)
+MIXAMO_DIR = ep.get("mixamo_dir", "/Users/farhanamahbuba/Downloads/3d-ux-studio/local_studio/mixamo")
 TYPING_FBX = ep.get("typing_fbx", os.path.join(MIXAMO_DIR, "Typing.fbx"))
 IDLE_FBX = ep.get("idle_fbx", os.path.join(MIXAMO_DIR, "Sitting Idle.fbx"))
 if not os.path.exists(TYPING_FBX):
@@ -258,24 +257,59 @@ LOOK_PRESETS = {
     "ceiling":    ((-9.0,  0.0,  2.0), (-7.0,  0.0),  +4.0),
 }
 
-# Build smooth head, eye, and subtle upper-torso keyframes automatically from dialogue + shots!
+# Build steady per-shot head, eye, and upper-torso keyframes (hold steady inside each shot so gaze NEVER drifts!)
+# Also supports smooth mid-shot "look_changes": [{"at_sec": 2.2, "look": "speaker", "blend_sec": 0.45}]!
 head_kfs, eye_kfs, torso_kfs = [], [], []
 for idx, s in enumerate(shots):
     sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
+    ef = max(sf, int(round(shots[idx + 1]["start_sec"] * FPS))) if idx + 1 < len(shots) else TOTAL_FRAMES
     lk = s.get("look", "speaker")
     h_e, e_e, t_y = LOOK_PRESETS.get(lk, LOOK_PRESETS["speaker"])
-    # Optional custom tilt override
     if "head_roll" in s:
         h_e = (h_e[0], h_e[1], float(s["head_roll"]))
+
+    # Start of shot: lock immediately at cut boundary (zero cross-shot upward eye drift!)
     head_kfs.append((sf, h_e))
-    eye_kfs.append((max(1, sf - 3), e_e))  # eyes lead head turn naturally by 3 frames!
+    eye_kfs.append((sf, e_e))
     torso_kfs.append((sf, t_y))
-head_kfs.append((TOTAL_FRAMES, head_kfs[-1][1]))
-eye_kfs.append((TOTAL_FRAMES, eye_kfs[-1][1]))
-torso_kfs.append((TOTAL_FRAMES, torso_kfs[-1][1]))
+
+    cur_h, cur_e, cur_t = h_e, e_e, t_y
+    for lc in s.get("look_changes", []):
+        at_f = max(sf + 1, int(round(float(lc["at_sec"]) * FPS)) + 1)
+        bl_f = max(4, int(round(float(lc.get("blend_sec", 0.42)) * FPS)))
+        nlk = lc.get("look", "speaker")
+        nh_e, ne_e, nt_y = LOOK_PRESETS.get(nlk, LOOK_PRESETS["speaker"])
+        if "head_roll" in lc:
+            nh_e = (nh_e[0], nh_e[1], float(lc["head_roll"]))
+        # Hold steady right up until at_f, then smoothly turn over bl_f frames (eyes lead by 3 frames!)
+        head_kfs.append((at_f, cur_h))
+        head_kfs.append((min(ef, at_f + bl_f), nh_e))
+        eye_kfs.append((max(sf, at_f - 3), cur_e))
+        eye_kfs.append((min(ef, at_f + max(3, bl_f - 4)), ne_e))
+        torso_kfs.append((at_f, cur_t))
+        torso_kfs.append((min(ef, at_f + bl_f), nt_y))
+        cur_h, cur_e, cur_t = nh_e, ne_e, nt_y
+
+    # Hold steady right up to the last frame of this shot
+    if ef > head_kfs[-1][0]:
+        head_kfs.append((ef, cur_h))
+    if ef > eye_kfs[-1][0]:
+        eye_kfs.append((ef, cur_e))
+    if ef > torso_kfs[-1][0]:
+        torso_kfs.append((ef, cur_t))
+
+head_kfs = sorted(head_kfs, key=lambda x: x[0])
+eye_kfs = sorted(eye_kfs, key=lambda x: x[0])
+torso_kfs = sorted(torso_kfs, key=lambda x: x[0])
+if head_kfs[-1][0] < TOTAL_FRAMES:
+    head_kfs.append((TOTAL_FRAMES, head_kfs[-1][1]))
+if eye_kfs[-1][0] < TOTAL_FRAMES:
+    eye_kfs.append((TOTAL_FRAMES, eye_kfs[-1][1]))
+if torso_kfs[-1][0] < TOTAL_FRAMES:
+    torso_kfs.append((TOTAL_FRAMES, torso_kfs[-1][1]))
 
 
-def posture_for_frame(fr):
+def shot_for_frame(fr):
     active = shots[0]
     for s in shots:
         sf = max(1, int(round(s["start_sec"] * FPS)) + 1)
@@ -283,7 +317,24 @@ def posture_for_frame(fr):
             active = s
         else:
             break
-    return active.get("posture", "idle")
+    return active
+
+
+def posture_for_frame(fr):
+    return shot_for_frame(fr).get("posture", "idle")
+
+
+def typing_delta_for_frame(fr):
+    """If a typing shot sets `typing_end_sec`, smoothly rest hands on top of keys after that second!"""
+    sh = shot_for_frame(fr)
+    end_s = sh.get("typing_end_sec")
+    if end_s is not None:
+        end_fr = max(1, int(round(float(end_s) * FPS)) + 1)
+        if fr >= end_fr:
+            # Find nearest sampled typing frame <= end_fr so fingers rest cleanly on top of keys
+            rest_fr = min(typing_deltas.keys(), key=lambda k: abs(k - end_fr))
+            return typing_deltas[rest_fr]
+    return typing_deltas[fr]
 
 
 def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
@@ -348,7 +399,7 @@ def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
 for fr in SAMPLE_FRAMES:
     p = posture_for_frame(fr)
     is_t = (p == "typing")
-    solve_and_keyframe_nina(fr, typing_deltas[fr] if is_t else idle_deltas[fr], is_typing=is_t)
+    solve_and_keyframe_nina(fr, typing_delta_for_frame(fr) if is_t else idle_deltas[fr], is_typing=is_t)
 
 bake_eyes_breathing_and_hair_physics(
     nina_arm=nina_arm, total_frames=TOTAL_FRAMES, fps=FPS,

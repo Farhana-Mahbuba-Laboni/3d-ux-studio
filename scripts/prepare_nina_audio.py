@@ -149,65 +149,73 @@ def main():
                 env = min(1.0, p / 0.12) * ((1.0 - p) ** 0.72)
                 sfx_track[s0 + k] += (bp * 1.45 + hum + click) * env * amp
 
-    def add_marker_draw_sfx(start_t, dur=0.52, strokes=4, amp=0.050):
-        """Soft felt-tip / glass lightboard marker sketch strokes synced to box drawing."""
+    def add_glass_marker_glide(start_t, dur=0.46, strokes=3, amp=0.044):
+        """Silky smooth dry-erase glass-marker glide (soft air + faint glass tone, zero rough paper scratch)."""
         s0 = int(start_t * SR)
         sn = int(dur * SR)
         rng = random.Random(int(start_t * 10000) + 77)
-        lp, hp_prev = 0.0, 0.0
+        lp1, lp2, hp_prev = 0.0, 0.0, 0.0
+        phase = 0.0
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 p = k / max(1, sn - 1)
                 w = rng.uniform(-1.0, 1.0)
-                # Warm mid-band dry-marker friction texture
-                lp = lp * 0.70 + w * 0.30
-                bp = lp - hp_prev * 0.84
-                hp_prev = lp * 0.25 + hp_prev * 0.75
-                # Rhythmic stroke velocity pulses (shh-shh-shh-shh)
-                pulse = (math.sin(math.pi * p * strokes) ** 2) * 0.85 + 0.15
-                env = min(1.0, p / 0.08) * min(1.0, (1.0 - p) / 0.12) * pulse
-                sfx_track[s0 + k] += bp * 1.65 * env * amp
+                # Ultra-smooth high-shelf air glide (no gritty mid-band paper rasp!)
+                lp1 = lp1 * 0.82 + w * 0.18
+                lp2 = lp2 * 0.82 + lp1 * 0.18
+                air = lp2 - hp_prev * 0.90
+                hp_prev = lp2 * 0.18 + hp_prev * 0.82
+                # Very gentle resonant dry-erase felt-on-glass harmonic (~2.6–3.1 kHz)
+                freq = 2550.0 + 480.0 * math.sin(math.pi * p * strokes)
+                phase += math.tau * freq / SR
+                glass_squeak = math.sin(phase) * 0.11
+                pulse = (math.sin(math.pi * p * strokes) ** 2) * 0.75 + 0.25
+                env = min(1.0, p / 0.12) * min(1.0, (1.0 - p) / 0.16) * pulse
+                sfx_track[s0 + k] += (air * 1.15 + glass_squeak) * env * amp
 
-    def add_marker_slash_sfx(start_t, dur=0.14, amp=0.086):
-        """Crisp single fast marker cross-out slash ('shhhk!') on glass."""
+    def add_glass_slash_sfx(start_t, dur=0.14, amp=0.072):
+        """Clean smooth glass swoosh ('shwip!') for the glowing crimson X cross-out."""
         s0 = int(start_t * SR)
         sn = int(dur * SR)
         rng = random.Random(int(start_t * 10000) + 33)
-        lp, hp_prev = 0.0, 0.0
+        lp1, lp2, hp_prev = 0.0, 0.0, 0.0
+        phase = 0.0
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 p = k / max(1, sn - 1)
                 w = rng.uniform(-1.0, 1.0)
-                lp = lp * 0.56 + w * 0.44
-                bp = lp - hp_prev * 0.76
-                hp_prev = lp * 0.35 + hp_prev * 0.65
-                # Quick swoosh pitch sweep + crisp paper/glass bite
-                tk = k / SR
-                swoosh = math.sin(math.tau * (420.0 + 780.0 * (1.0 - p)) * tk) * 0.18
-                env = (math.sin(math.pi * p) ** 1.15) * (1.0 - 0.25 * p)
-                sfx_track[s0 + k] += (bp * 1.55 + swoosh) * env * amp
+                lp1 = lp1 * 0.78 + w * 0.22
+                lp2 = lp2 * 0.78 + lp1 * 0.22
+                air = lp2 - hp_prev * 0.88
+                hp_prev = lp2 * 0.22 + hp_prev * 0.78
+                # Smooth downward airy sweep (like sleek marker gliding fast on acrylic/glass)
+                freq = 1600.0 + 1100.0 * ((1.0 - p) ** 1.4)
+                phase += math.tau * freq / SR
+                tone = math.sin(phase) * 0.14
+                env = (math.sin(math.pi * p) ** 1.1) * (1.0 - 0.2 * p)
+                sfx_track[s0 + k] += (air * 1.25 + tone) * env * amp
 
     def add_gold_loop_chime(start_t, dur=0.28, amp=0.068):
-        """Smooth marker-circle swoop + gentle warm harmonic chime on [MAIN PICK]."""
+        """Smooth glass-loop glide + delicate warm harmonic chime on [MAIN PICK]."""
         s0 = int(start_t * SR)
         sn = int(dur * SR)
         rng = random.Random(int(start_t * 10000) + 88)
-        lp, hp_prev = 0.0, 0.0
+        lp1, lp2, hp_prev = 0.0, 0.0, 0.0
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 p = k / max(1, sn - 1)
                 tk = k / SR
                 w = rng.uniform(-1.0, 1.0)
-                lp = lp * 0.72 + w * 0.28
-                bp = lp - hp_prev * 0.82
-                hp_prev = lp * 0.28 + hp_prev * 0.72
-                swoop = bp * 1.1 * math.sin(math.pi * min(1.0, p / 0.75)) if p < 0.75 else 0.0
-                # Delicate warm chime right as circle closes
+                lp1 = lp1 * 0.84 + w * 0.16
+                lp2 = lp2 * 0.84 + lp1 * 0.16
+                air = lp2 - hp_prev * 0.90
+                hp_prev = lp2 * 0.18 + hp_prev * 0.82
+                swoop = air * 0.85 * math.sin(math.pi * min(1.0, p / 0.70)) if p < 0.70 else 0.0
                 chime = 0.0
-                if tk >= 0.08:
-                    tc = tk - 0.08
-                    chime = (math.sin(math.tau * 784.0 * tc) * 0.65 + math.sin(math.tau * 1174.6 * tc) * 0.35) * math.exp(-tc * 16.0)
-                sfx_track[s0 + k] += (swoop * 0.42 + chime * 0.72) * amp
+                if tk >= 0.06:
+                    tc = tk - 0.06
+                    chime = (math.sin(math.tau * 784.0 * tc) * 0.65 + math.sin(math.tau * 1174.6 * tc) * 0.35) * math.exp(-tc * 15.0)
+                sfx_track[s0 + k] += (swoop * 0.35 + chime * 0.75) * amp
 
     # Quick intercom chime layered UNDER opening word (zero pre-speech delay!)
     if boss_wins:
@@ -215,22 +223,22 @@ def main():
         add_beep(0.09, 880.0, 0.09, amp=0.10)
         add_beep(lead_in + boss_wins[-1][1] + 0.04, 520.0, 0.06, amp=0.06)
 
-    # Cozy soft mechanical keyboard typing SFX during any shot with "posture": "typing"
-    def add_key_click(start_t, pitch_hz=1850.0, amp=0.055):
+    # Cozy clearly-audible mechanical keyboard typing SFX during active typing (stops at typing_end_sec!)
+    def add_key_click(start_t, pitch_hz=1950.0, amp=0.145):
         s0 = int(start_t * SR)
-        sn = int(0.024 * SR)
+        sn = int(0.036 * SR)
         rng_k = random.Random(int(start_t * 10000))
         prev = 0.0
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 tk = k / SR
-                # Soft tactile switch thock (low thump + muted crisp top click)
+                # Warm mechanical keycap thock (low-mid body + crisp keycap tap)
                 noise = rng_k.uniform(-1.0, 1.0)
-                hp = noise - prev * 0.72
-                prev = noise * 0.5 + prev * 0.5
-                thock = math.sin(math.tau * 310.0 * tk) * math.exp(-tk * 145.0) * 0.55
-                tick = (math.sin(math.tau * pitch_hz * tk) * 0.35 + hp * 0.45) * math.exp(-tk * 260.0)
-                sfx_track[s0 + k] += (thock + tick) * amp
+                hp = noise - prev * 0.68
+                prev = noise * 0.45 + prev * 0.55
+                thock = (math.sin(math.tau * 260.0 * tk) * 0.65 + math.sin(math.tau * 540.0 * tk) * 0.35) * math.exp(-tk * 85.0)
+                tick = (math.sin(math.tau * pitch_hz * tk) * 0.38 + hp * 0.52) * math.exp(-tk * 175.0)
+                sfx_track[s0 + k] += (thock * 0.72 + tick * 0.55) * amp
 
     shots_cfg = ep.get("shots", [])
     if ep.get("typing_sfx", True) and shots_cfg:
@@ -238,47 +246,39 @@ def main():
         for si, sh in enumerate(shots_cfg):
             if sh.get("posture") != "typing":
                 continue
-            t_start = float(sh.get("start_sec", 0.0)) + 0.14
-            t_end = (float(shots_cfg[si + 1]["start_sec"]) if si + 1 < len(shots_cfg) else total_dur) - 0.12
+            t_start = float(sh.get("start_sec", 0.0)) + 0.08
+            shot_end = float(shots_cfg[si + 1]["start_sec"]) if si + 1 < len(shots_cfg) else total_dur
+            t_end = min(shot_end - 0.12, float(sh["typing_end_sec"])) if sh.get("typing_end_sec") is not None else (shot_end - 0.12)
             cur = t_start
             while cur < t_end:
-                # Natural human typing bursts (tiny irregular intervals + occasional brief thought pause)
-                add_key_click(cur, pitch_hz=rng_t.uniform(1500.0, 2200.0), amp=rng_t.uniform(0.036, 0.062))
-                step_dt = rng_t.uniform(0.085, 0.165)
-                if rng_t.random() < 0.16:
-                    step_dt += rng_t.uniform(0.18, 0.32)
+                add_key_click(cur, pitch_hz=rng_t.uniform(1650.0, 2350.0), amp=rng_t.uniform(0.12, 0.175))
+                step_dt = rng_t.uniform(0.085, 0.155)
+                if rng_t.random() < 0.15:
+                    step_dt += rng_t.uniform(0.14, 0.24)
                 cur += step_dt
 
-    # Sync tactile Retro-Tech Lightboard SFX to UX cards:
-    # 1. Warm CRT 'jhir jhir' static J-cut pre-lap (starts 0.06s BEFORE card pops on!)
-    # 2. Marker-on-glass sketch strokes as boxes draw
-    # 3. Double crimson marker cross-out ('shhhk-shhhk') + gold circle loop chime on Beat 2
+    # Sync silky glass-marker Lightboard SFX to UX cards (clean glass glide + swoosh + chime, no static by default!)
     for card in ep.get("ux_cards", []):
         cst = float(card["start"]) + lead_in
         cen = float(card["end"]) + lead_in
         mode = card.get("mode", "grid_before")
 
-        # 0.06s audio pre-lap leading straight into the 3-frame card-only CRT static snap!
-        add_crt_static_sfx(max(0.0, cst - 0.06), dur=0.16, amp=0.068)
+        if card.get("crt_static", False):
+            add_crt_static_sfx(max(0.0, cst - 0.06), dur=0.16, amp=0.062)
 
         if mode == "grid_before":
-            # Soft marker drawing strokes as the 8 wireframe boxes sketch on
-            add_marker_draw_sfx(cst + 0.20, dur=0.54, strokes=4, amp=0.048)
-            # Quick crimson underline zip under keyword
+            # Silky glass-marker glide as the 8 wireframe boxes draw on
+            add_glass_marker_glide(cst + 0.12, dur=0.52, strokes=4, amp=0.048)
             if card.get("underline_word"):
-                add_marker_slash_sfx(cst + 0.78, dur=0.14, amp=0.064)
+                add_glass_slash_sfx(cst + 0.68, dur=0.13, amp=0.056)
         else:
-            # Beat 2: Two fast crimson marker cross-out slashes ('shhhk-shhhk') on the X!
-            add_marker_slash_sfx(cst + 0.18, dur=0.15, amp=0.088)
-            add_marker_slash_sfx(cst + 0.36, dur=0.15, amp=0.088)
-            # Quick marker draw on arrow + 3 boxes
-            add_marker_draw_sfx(cst + 0.56, dur=0.38, strokes=3, amp=0.045)
-            # Smooth gold circle swoop + warm subtle chime on [MAIN PICK]
-            add_gold_loop_chime(cst + 0.98, dur=0.30, amp=0.072)
-
-        # Tiny subtle CRT power-off tick right as the card closes
-        if cen - 0.06 > cst + 0.4:
-            add_crt_static_sfx(cen - 0.065, dur=0.07, amp=0.036)
+            # Beat 2: Two clean glass swooshes on the crimson X!
+            add_glass_slash_sfx(cst + 0.12, dur=0.14, amp=0.078)
+            add_glass_slash_sfx(cst + 0.30, dur=0.14, amp=0.078)
+            # Soft glass glide on arrow + 3 boxes
+            add_glass_marker_glide(cst + 0.48, dur=0.36, strokes=3, amp=0.044)
+            # Smooth glass-loop glide + delicate chime on [MAIN PICK]
+            add_gold_loop_chime(cst + 0.90, dur=0.30, amp=0.070)
 
     # Office room ambience
     amb_l = [0.0] * total_n

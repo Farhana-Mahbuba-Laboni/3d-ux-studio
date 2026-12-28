@@ -413,8 +413,8 @@ def build_lightboard_roi(card, dt, boil_seed):
     law = card.get("law", "HICK'S LAW").upper()
     mode = card.get("mode", "grid_before")
 
-    # Header + Headline fade/snap in right as static clears (dt >= 0.08s)
-    head_p = max(0.0, min(1.0, (dt - 0.08) / 0.12))
+    # Header + Headline fade smoothly right at card start (clean direct Lightboard entrance!)
+    head_p = max(0.0, min(1.0, dt / 0.12))
     if head_p <= 0.0:
         return roi
 
@@ -432,7 +432,7 @@ def build_lightboard_roi(card, dt, boil_seed):
 
         # Animated crimson underline under key word (e.g. "FREEZE.")
         u_word = (card.get("underline_word") or "").upper()
-        u_prog = max(0.0, min(1.0, (dt - 0.78) / 0.22))
+        u_prog = max(0.0, min(1.0, (dt - 0.68) / 0.22))
         if u_word and u_word in last_line and u_prog > 0.0:
             prefix = last_line[:last_line.index(u_word)]
             ux0 = x0 + _tracked_width(prefix, FONT_POSTER_H, tracking=2) - 2
@@ -454,7 +454,7 @@ def build_lightboard_roi(card, dt, boil_seed):
             for c in range(cols):
                 if idx >= n_boxes:
                     break
-                box_start = 0.20 + idx * 0.068
+                box_start = 0.12 + idx * 0.065
                 box_prog = max(0.0, min(1.0, (dt - box_start) / 0.16))
                 if box_prog > 0.0:
                     _draw_sketch_box(
@@ -471,8 +471,8 @@ def build_lightboard_roi(card, dt, boil_seed):
                 idx += 1
 
         # Bottom count + crimson-bordered mono tag appear right as boxes finish
-        if dt >= 0.68:
-            lbl_a = min(1.0, (dt - 0.68) / 0.14)
+        if dt >= 0.58:
+            lbl_a = min(1.0, (dt - 0.58) / 0.14)
             lbl_roi = Image.new("RGBA", (ROI_W, ROI_H), (0, 0, 0, 0))
             y_lbl = 700
             cnt_txt = card.get("count_label", f"{n_boxes:02d} PLANS").upper()
@@ -503,7 +503,7 @@ def build_lightboard_roi(card, dt, boil_seed):
 
         # Gold underline under key word (e.g. "3.")
         u_word = (card.get("underline_word") or "").upper()
-        u_prog = max(0.0, min(1.0, (dt - 0.62) / 0.18))
+        u_prog = max(0.0, min(1.0, (dt - 0.54) / 0.18))
         if u_word and u_word in last_line and u_prog > 0.0:
             prefix = last_line[:last_line.index(u_word)]
             ux0 = x0 + _tracked_width(prefix, FONT_POSTER_H_SINGLE, tracking=2) - 4
@@ -511,7 +511,7 @@ def build_lightboard_roi(card, dt, boil_seed):
             uy = cy - 92 + 100
             _draw_glow_polyline(roi, _jitter_pts((ux0, uy), (ux1, uy - 3), steps=10, amp=2.6, seed=42 + boil_seed * 3), GOLD_STROKE, width=10, glow_r=10, glow_alpha=185, prog=u_prog)
 
-        # Left dimmed before-grid (always present right after static clears)
+        # Left dimmed before-grid
         lx0, ly0 = 96, 488
         sw, sh, sgx, sgy = 80, 54, 12, 14
         b_cnt = int(card.get("before_count", 8))
@@ -528,16 +528,16 @@ def build_lightboard_roi(card, dt, boil_seed):
         bw_left = b_cols * sw + (b_cols - 1) * sgx
         bh_left = b_rows * sh + (b_rows - 1) * sgy
 
-        # Two crisp animated 12px crimson marker slashes ("shhhk-shhhk") synced to audio!
-        x1_p = max(0.0, min(1.0, (dt - 0.18) / 0.16))
-        x2_p = max(0.0, min(1.0, (dt - 0.36) / 0.16))
+        # Two crisp animated 12px crimson glass-marker slashes synced to audio!
+        x1_p = max(0.0, min(1.0, (dt - 0.12) / 0.16))
+        x2_p = max(0.0, min(1.0, (dt - 0.30) / 0.16))
         if x1_p > 0.0:
             _draw_glow_polyline(roi, _jitter_pts((lx0 - 16, ly0 - 16), (lx0 + bw_left + 16, ly0 + bh_left + 16), steps=14, amp=3.4, seed=71 + boil_seed * 5), CRIMSON_STROKE, width=12, glow_r=12, glow_alpha=195, prog=x1_p)
         if x2_p > 0.0:
             _draw_glow_polyline(roi, _jitter_pts((lx0 + bw_left + 16, ly0 - 16), (lx0 - 16, ly0 + bh_left + 16), steps=14, amp=3.4, seed=72 + boil_seed * 5), CRIMSON_STROKE, width=12, glow_r=12, glow_alpha=195, prog=x2_p)
 
         # Animated hand-drawn gold arrow
-        arr_p = max(0.0, min(1.0, (dt - 0.54) / 0.18))
+        arr_p = max(0.0, min(1.0, (dt - 0.46) / 0.18))
         arr_y = ly0 + bh_left // 2
         arr_x1 = lx0 + bw_left + 28
         arr_x2 = arr_x1 + 78
@@ -556,7 +556,7 @@ def build_lightboard_roi(card, dt, boil_seed):
         rh = 142
         hl_idx = min(a_cnt - 1, a_cnt // 2)
         for i in range(a_cnt):
-            bp = max(0.0, min(1.0, (dt - (0.70 + i * 0.09)) / 0.18))
+            bp = max(0.0, min(1.0, (dt - (0.62 + i * 0.09)) / 0.18))
             if bp > 0.0:
                 col = (255, 232, 132) if i == hl_idx else WHITE_STROKE
                 _draw_sketch_box(roi, rx0 + i * (rw + rgx), ry0, rw, rh, color=col, width=8, alpha_scale=1.0, seed=90 + i + boil_seed * 11, prog=bp)
@@ -564,7 +564,7 @@ def build_lightboard_roi(card, dt, boil_seed):
         # Animated glowing gold loop circling the main pick + [ MAIN PICK ] tag
         mcx = rx0 + hl_idx * (rw + rgx) + rw / 2
         mcy = ry0 + rh / 2
-        oval_p = max(0.0, min(1.0, (dt - 0.98) / 0.28))
+        oval_p = max(0.0, min(1.0, (dt - 0.90) / 0.28))
         if oval_p > 0.0:
             rng_o = random.Random(101 + boil_seed * 7)
             oval_pts = []
@@ -574,9 +574,9 @@ def build_lightboard_roi(card, dt, boil_seed):
                                  mcy + math.sin(ang) * (rh * 0.65 + rng_o.uniform(-2.0, 2.0))))
             _draw_glow_polyline(roi, oval_pts, GOLD_STROKE, width=10, glow_r=11, glow_alpha=190, prog=oval_p)
 
-        if dt >= 1.12:
+        if dt >= 1.04:
             mp_txt = card.get("highlight_tag", "[ MAIN PICK ]").upper()
-            mp_a = min(1.0, (dt - 1.12) / 0.14)
+            mp_a = min(1.0, (dt - 1.04) / 0.14)
             mp_roi = Image.new("RGBA", (ROI_W, ROI_H), (0, 0, 0, 0))
             md = ImageDraw.Draw(mp_roi)
             mpb = md.textbbox((0, 0), mp_txt, font=FONT_SM)
@@ -594,7 +594,7 @@ def build_lightboard_roi(card, dt, boil_seed):
         l_lbl = card.get("before_label", f"{b_cnt:02d} PLANS").upper()
         l_w = _tracked_width(l_lbl, FONT_POSTER_LBL, tracking=2)
         _draw_tracked_text(roi, (int(lx0 + bw_left / 2 - l_w / 2), 686), l_lbl, FONT_POSTER_LBL, IVORY_DIM, tracking=2, shadow=True)
-        if dt >= 0.85:
+        if dt >= 0.76:
             r_lbl = card.get("after_label", f"{a_cnt:02d} PLANS").upper()
             r_w = _tracked_width(r_lbl, FONT_POSTER_LBL, tracking=2)
             _draw_tracked_text(roi, (int(mcx - r_w / 2), 686), r_lbl, FONT_POSTER_LBL, GOLD, tracking=2, glow_color=(255, 198, 60, 120), glow_r=7, shadow=True)
@@ -706,7 +706,7 @@ def main():
                 rem = hen - t
                 im.alpha_composite(build_hook_title(hook, max(0.0, rem / 0.15)) if rem < 0.15 else hook_full)
 
-        # Render active UX Lightboard Card (with card-only 3-frame "jhir jhir" CRT static snap!)
+        # Render active UX Lightboard Card (clean direct entrance & smooth fade-out; optional CRT static only if static_sec > 0!)
         for ci, card in enumerate(ux_cards):
             cst = float(card["start"]) + lead_in
             cen = float(card["end"]) + lead_in
@@ -714,11 +714,16 @@ def main():
                 continue
             dt = t - cst
             rem = cen - t
-            im.alpha_composite(_TOP_DARK_VIG)
+            fade_out = min(1.0, rem / 0.12)
+            vig = _TOP_DARK_VIG
+            if dt < 0.12 or rem < 0.12:
+                va = min(1.0, dt / 0.12) * fade_out
+                vig = _TOP_DARK_VIG.copy()
+                vig.putalpha(vig.split()[3].point(lambda v: int(v * va)))
+            im.alpha_composite(vig)
 
-            static_dur = float(card.get("static_sec", 0.10))  # 3 frames @ 30fps!
-            if dt < static_dur:
-                # 3-frame card-only "jhir jhir" TV static snap
+            static_dur = float(card.get("static_sec", 0.0))
+            if static_dur > 0.0 and dt < static_dur:
                 st_int = 1.0 if dt < static_dur * 0.67 else 0.55
                 st_ov = build_card_static_overlay(
                     im_graded, fr,
@@ -727,24 +732,18 @@ def main():
                     intensity=st_int,
                 )
                 im.alpha_composite(st_ov)
-            elif rem < 0.068:
-                # Crisp 2-frame CRT power-off flicker right as card closes
-                st_ov = build_card_static_overlay(
-                    im_graded, fr,
-                    badge_txt=card.get("badge", "UX CASE FILE").upper(),
-                    status_txt="//  CASE CLOSED",
-                    intensity=0.48,
-                )
-                im.alpha_composite(st_ov)
             else:
                 boil_seed = (fr // 6) % 3  # 5fps authentic 90s hand-drawn cel line-boil!
-                if dt >= 1.32:
+                if dt >= 1.24:
                     ckey = (ci, boil_seed)
                     if ckey not in settled_roi_cache:
                         settled_roi_cache[ckey] = build_lightboard_roi(card, 2.0, boil_seed)
                     roi = settled_roi_cache[ckey]
                 else:
                     roi = build_lightboard_roi(card, dt, boil_seed)
+                if fade_out < 0.99:
+                    roi = roi.copy()
+                    roi.putalpha(roi.split()[3].point(lambda v: int(v * fade_out)))
                 im.alpha_composite(roi, dest=(ROI_X1, ROI_Y1))
 
         for sub, layer in zip(subs, sub_layers):
