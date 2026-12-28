@@ -480,9 +480,22 @@ SPEAKER_PALETTES = {
 }
 
 last_sm = None
+last_pal = None
 for fr in range(1, TOTAL_FRAMES + 1):
     sm = speaker_mood_for_frame(fr)
     if sm != last_sm:
+        if last_pal is not None and fr > 1:
+            # Hold previous mood cleanly up to fr-1 so Blender never blends crimson -> teal across shots!
+            pr, pe, pl = last_pal
+            if led_em_node:
+                led_em_node.inputs["Color"].default_value = pr
+                led_em_node.inputs["Color"].keyframe_insert(data_path="default_value", frame=fr - 1)
+            if eq_em_node:
+                eq_em_node.inputs["Color"].default_value = pe
+                eq_em_node.inputs["Color"].keyframe_insert(data_path="default_value", frame=fr - 1)
+            if l_spk and l_spk.data:
+                l_spk.data.color = pl
+                l_spk.data.keyframe_insert(data_path="color", frame=fr - 1)
         ring_c, eq_c, lt_c = SPEAKER_PALETTES.get(sm, SPEAKER_PALETTES["crimson"])
         if led_em_node:
             led_em_node.inputs["Color"].default_value = ring_c
@@ -494,6 +507,7 @@ for fr in range(1, TOTAL_FRAMES + 1):
             l_spk.data.color = lt_c
             l_spk.data.keyframe_insert(data_path="color", frame=fr)
         last_sm = sm
+        last_pal = (ring_c, eq_c, lt_c)
 
     raw_v = BOSS_LED[min(fr - 1, len(BOSS_LED) - 1)]
     is_active = raw_v > 0.12
@@ -568,6 +582,7 @@ c_wide = ensure_cam("Cam_Office_Wide")
 c_cu = ensure_cam("Cam_Nina_CU")
 c_exp = ensure_cam("Cam_Nina_CU_Explain")
 c_hero = ensure_cam("Cam_Nina_Hero_68")
+c_puck = ensure_cam("Cam_BossPuck_Tight")
 
 boss_base = (spk_pos.x + 0.19, spk_pos.y - 0.54, spk_pos.z + 0.21)
 c_boss.location = Vector(boss_base)
@@ -576,6 +591,15 @@ c_boss.data.dof.use_dof = True
 c_boss.data.dof.focus_object = None
 c_boss.data.dof.aperture_fstop = 2.6
 point_at(c_boss, (spk_pos.x - 0.11, spk_pos.y + 0.10, spk_pos.z + 0.14))
+
+# Tight clean Boss speakerphone insert (no blurry Nina head floating at top of frame!)
+puck_base = (spk_pos.x + 0.24, spk_pos.y - 0.36, spk_pos.z + 0.24)
+c_puck.location = Vector(puck_base)
+c_puck.data.lens = 62.0
+c_puck.data.dof.use_dof = True
+c_puck.data.dof.focus_object = spk_obj
+c_puck.data.dof.aperture_fstop = 3.2
+point_at(c_puck, (spk_pos.x - 0.01, spk_pos.y + 0.02, spk_pos.z + 0.01))
 
 ots_base = (0.46, 0.34, 1.36)
 c_ots.location = Vector(ots_base)
@@ -624,6 +648,7 @@ point_at(c_hero, (eyes_mid.x + 0.08, eyes_mid.y - 0.22, eyes_mid.z - 0.07))
 CAM_MAP = {
     "nina_hero":       (c_hero, hero_base, (-0.012, 0.045,  0.002)),
     "boss_speaker":    (c_boss, boss_base, (-0.015, 0.035, -0.006)),
+    "boss_puck_tight": (c_puck, puck_base, (-0.010, 0.020, -0.004)),
     "ots_monitor":     (c_ots,  ots_base,  (-0.020, -0.035, -0.005)),
     "office_wide":     (c_wide, wide_base, (-0.020, 0.045, -0.006)),
     "nina_cu":         (c_cu,   cu_base,   (-0.010, 0.045,  0.002)),
@@ -649,18 +674,23 @@ for i, s in enumerate(shots):
     scene.timeline_markers.new(f"Cut_{sf}", frame=sf).camera = cam_obj
     drift_buckets[cname].append((sf, max(sf + 1, ef), base_xyz, delta_xyz))
 
-    # Optional Rack Focus on boss_speaker shots: {"rack_to_nina": [start_s, end_s]}
+    # Optional Rack Focus or clean sharp-on-Nina lock for boss_speaker shots
     if cname == "boss_speaker":
-        kf_boss_dof(sf, dist_spk)
-        if s.get("rack_to_nina"):
-            rs, re = s["rack_to_nina"]
-            rf0 = int(round(rs * FPS))
-            rf1 = int(round(re * FPS))
-            kf_boss_dof(max(sf, rf0 - 10), dist_spk - 0.02)
-            kf_boss_dof(rf0, dist_nina)
-            kf_boss_dof(rf1, dist_nina - 0.02)
-            kf_boss_dof(min(ef, rf1 + 12), dist_spk - 0.03)
-        kf_boss_dof(ef, dist_spk - 0.05)
+        if s.get("focus_on_nina"):
+            kf_boss_dof(max(1, sf - 1), dist_nina)
+            kf_boss_dof(sf, dist_nina)
+            kf_boss_dof(ef, dist_nina - 0.02)
+        else:
+            kf_boss_dof(sf, dist_spk)
+            if s.get("rack_to_nina"):
+                rs, re = s["rack_to_nina"]
+                rf0 = int(round(rs * FPS))
+                rf1 = int(round(re * FPS))
+                kf_boss_dof(max(sf, rf0 - 10), dist_spk - 0.02)
+                kf_boss_dof(rf0, dist_nina)
+                kf_boss_dof(rf1, dist_nina - 0.02)
+                kf_boss_dof(min(ef, rf1 + 12), dist_spk - 0.03)
+            kf_boss_dof(ef, dist_spk - 0.05)
 
 for cname, ranges in drift_buckets.items():
     if ranges:
