@@ -208,6 +208,7 @@ python3 scripts/composite_nina_episode.py \
 
 ## Limitations
 
+- **Seated desk-explainer scope:** `render_nina_episode.py` is built specifically for a seated character (`Typing` / `Sitting Idle`) talking at a desk and expects matching camera/prop names in your template `.blend`. Treat it as a reference workflow to adapt rather than a general standing/walking full-body animation engine.
 - **Bring your own assets:** Private `.vrm` models, `.blend` scenes, Mixamo `.fbx` clips, and voice audio are excluded via `.gitignore`. Point `episode.example.json` to your own local files.
 - **Tested environment:** Built and benchmarked on macOS (Apple Silicon Metal) with Blender 5.3. Font paths in `composite_nina_episode.py` default to macOS/Linux sans-serif fonts with fallback to Pillow's default font.
 - **English heuristic lip-sync:** `align_dialogue_visemes()` uses English spelling-to-viseme rules coupled to audio RMS rather than forced phonetic alignment. It holds up well at mobile sizes, though non-English lines or rapid tongue-twisters will look less exact.
