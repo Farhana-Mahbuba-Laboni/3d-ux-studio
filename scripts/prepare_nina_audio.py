@@ -223,7 +223,11 @@ def main():
         add_beep(0.09, 880.0, 0.09, amp=0.10)
         add_beep(lead_in + boss_wins[-1][1] + 0.04, 520.0, 0.06, amp=0.06)
 
-    # Cozy clearly-audible mechanical keyboard typing SFX during active typing (stops at typing_end_sec!)
+    # Real acoustic mechanical keyboard typing SFX during active typing (stops cleanly at typing_end_sec!)
+    default_typing_mp3 = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "assets", "keyboard_typing.mp3"))
+    typing_sfx_path = ep.get("typing_sfx_path") or (default_typing_mp3 if os.path.exists(default_typing_mp3) else None)
+    typing_sfx_db = float(ep.get("typing_sfx_db", -14.0))
+
     def add_key_click(start_t, pitch_hz=1950.0, amp=0.145):
         s0 = int(start_t * SR)
         sn = int(0.036 * SR)
@@ -232,7 +236,6 @@ def main():
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 tk = k / SR
-                # Warm mechanical keycap thock (low-mid body + crisp keycap tap)
                 noise = rng_k.uniform(-1.0, 1.0)
                 hp = noise - prev * 0.68
                 prev = noise * 0.45 + prev * 0.55
@@ -242,20 +245,43 @@ def main():
 
     shots_cfg = ep.get("shots", [])
     if ep.get("typing_sfx", True) and shots_cfg:
+        typing_s = None
+        if typing_sfx_path and os.path.exists(typing_sfx_path):
+            typ_wav = os.path.join(args.out_dir, "typing_48k.wav")
+            subprocess.run(
+                ["ffmpeg", "-y", "-stream_loop", "-1", "-i", typing_sfx_path, "-t", f"{total_dur:.3f}",
+                 "-af", "highpass=f=120,lowpass=f=8500", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", typ_wav],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            typing_s = read_wav_f32(typ_wav)
+            peak_typ = max((abs(x) for x in typing_s), default=1.0) or 1.0
+            typ_gain = (10.0 ** (typing_sfx_db / 20.0)) / peak_typ
+
         rng_t = random.Random(404)
         for si, sh in enumerate(shots_cfg):
             if sh.get("posture") != "typing":
                 continue
-            t_start = float(sh.get("start_sec", 0.0)) + 0.08
+            t_start = float(sh.get("start_sec", 0.0)) + 0.02
             shot_end = float(shots_cfg[si + 1]["start_sec"]) if si + 1 < len(shots_cfg) else total_dur
-            t_end = min(shot_end - 0.12, float(sh["typing_end_sec"])) if sh.get("typing_end_sec") is not None else (shot_end - 0.12)
-            cur = t_start
-            while cur < t_end:
-                add_key_click(cur, pitch_hz=rng_t.uniform(1650.0, 2350.0), amp=rng_t.uniform(0.12, 0.175))
-                step_dt = rng_t.uniform(0.085, 0.155)
-                if rng_t.random() < 0.15:
-                    step_dt += rng_t.uniform(0.14, 0.24)
-                cur += step_dt
+            t_end = min(shot_end - 0.08, float(sh["typing_end_sec"])) if sh.get("typing_end_sec") is not None else (shot_end - 0.08)
+            if typing_s is not None:
+                s0 = max(0, int(t_start * SR))
+                s1 = min(total_n, int(t_end * SR))
+                # Start slightly into the recording (0.15s) where steady keystrokes are active
+                src_off = int((0.15 + si * 1.7) * SR) % max(1, len(typing_s))
+                fade_in_n = int(0.05 * SR)
+                fade_out_n = int(0.16 * SR)
+                for k in range(s1 - s0):
+                    env = min(1.0, k / max(1, fade_in_n)) * min(1.0, (s1 - s0 - 1 - k) / max(1, fade_out_n))
+                    sfx_track[s0 + k] += typing_s[(src_off + k) % len(typing_s)] * typ_gain * env
+            else:
+                cur = t_start + 0.06
+                while cur < t_end:
+                    add_key_click(cur, pitch_hz=rng_t.uniform(1650.0, 2350.0), amp=rng_t.uniform(0.12, 0.175))
+                    step_dt = rng_t.uniform(0.085, 0.155)
+                    if rng_t.random() < 0.15:
+                        step_dt += rng_t.uniform(0.14, 0.24)
+                    cur += step_dt
 
     # Sync silky glass-marker Lightboard SFX to UX cards (clean glass glide + swoosh + chime, no static by default!)
     for card in ep.get("ux_cards", []):
