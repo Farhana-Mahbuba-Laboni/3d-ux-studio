@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/showcase/hero_banner_dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="./docs/showcase/hero_banner_light.png" />
-  <img src="./docs/showcase/hero_banner_dark.png" width="100%" alt="3D UX Studio: Python and headless Blender EEVEE pipeline for vertical 3D UX Shorts" />
+  <img src="./docs/showcase/hero_banner_dark.png" width="100%" alt="3D UX Studio: local Python and headless Blender EEVEE pipeline for vertical 3D shorts" />
 </picture>
 
 <br /><br />
@@ -15,24 +15,30 @@
 </p>
 
 <p>
+  <a href="#why-i-built-this">Why</a> &nbsp;&bull;&nbsp;
   <a href="#how-it-works">Demo</a> &nbsp;&bull;&nbsp;
-  <a href="#camera-rig">Camera Rig</a> &nbsp;&bull;&nbsp;
-  <a href="#iteration-log">Iteration Log</a> &nbsp;&bull;&nbsp;
   <a href="#pipeline">Pipeline</a> &nbsp;&bull;&nbsp;
+  <a href="#camera-rig">Cameras</a> &nbsp;&bull;&nbsp;
+  <a href="#iteration-log">Iterations</a> &nbsp;&bull;&nbsp;
   <a href="#benchmarks">Benchmarks</a> &nbsp;&bull;&nbsp;
-  <a href="#quickstart">Quickstart</a> &nbsp;&bull;&nbsp;
-  <a href="#limitations">Limitations</a>
+  <a href="#quickstart">Quickstart</a>
 </p>
 
 </div>
 
 ---
 
+## Why I Built This
+
+When I tried making 30-second animated reels with 2D AI still frames, I spent more time re-rolling hallucinated frames than actually writing or designing. I wanted a deterministic, local workflow where the character, lighting, and room stay physically consistent across every cut.
+
+**3D UX Studio** turns a small declarative `episode.json` file and a voice track into a `1080×1920` vertical MP4 using headless **Blender 5.3 EEVEE**, **VRoid Studio** (`.vrm`), **Mixamo** (`.fbx`), and **Python**.
+
+> **Scope note:** This repo open-sources the **workflow engine** (audio cue extraction, Mixamo-to-VRM retargeting, persistent mood/viseme state machine, fast patch rendering) plus a clean neutral starter compositor so you can plug in your own character and visual identity. Character models, `.blend` sets, voices, and final show art direction remain private.
+
+---
+
 ## How It Works
-
-I built this pipeline to produce 30-second 3D UX explainers (a designer at her desk talking to an off-screen boss on speakerphone) without spending days hand-keyframing in Blender's UI or fighting frame-to-frame drift in 2D AI video tools.
-
-Each episode is defined by a small `episode.json` file plus a raw voice recording, then compiled into a `1080×1920` vertical MP4 in three commands.
 
 <table width="100%">
 <tr>
@@ -42,111 +48,114 @@ Each episode is defined by a small `episode.json` file plus a raw voice recordin
 ```json
 {
   "lighting_mood": "twilight",
-  "visual_style": "perfect_blue",
-  "monitor_ui_png": "./assets/ep01_8plans_screen.png",
+  "monitor_ui_png": "./assets/sample_monitor_ui.png",
   "hook_pill": {
-    "kicker": "UX CASE FILE",
-    "lines": ["8 PLANS KILLED", "THEIR SIGN-UPS."]
+    "kicker": "UX CASE STUDY",
+    "lines": ["TOO MANY OPTIONS", "SLOW USERS DOWN."]
   },
   "shots": [
-    { "start_sec": 0.0,  "cam": "nina_hero",       "posture": "typing", "look": "monitor", "typing_end_sec": 2.35, "speaker_mood": "crimson" },
-    { "start_sec": 7.55, "cam": "ots_monitor",     "posture": "idle",   "look": "monitor", "speaker_mood": "crimson" },
-    { "start_sec": 14.4, "cam": "boss_puck_tight", "posture": "idle",   "look": "camera",  "speaker_mood": "crimson" },
-    { "start_sec": 15.4, "cam": "nina_cu_explain", "posture": "idle",   "look": "camera",  "speaker_mood": "teal" }
+    { "start_sec": 0.0,  "cam": "nina_hero",       "posture": "typing", "typing_end_sec": 2.2 },
+    { "start_sec": 2.75, "cam": "ots_monitor",     "posture": "idle",   "look": "monitor" },
+    { "start_sec": 5.55, "cam": "boss_puck_tight", "posture": "idle",   "speaker_mood": "crimson" },
+    { "start_sec": 7.20, "cam": "nina_cu_explain", "posture": "idle",   "speaker_mood": "teal" }
   ],
   "ux_cards": [
     {
-      "mode": "grid_before_to_after",
-      "badge": "UX CASE FILE", "law": "HICK'S LAW",
-      "title_lines": ["CUT 8 PLANS TO 3."],
-      "before_count": 8, "after_count": 3, "highlight_tag": "[ MAIN PICK ]"
+      "badge": "HICK'S LAW",
+      "title": "Fewer choices = faster decisions",
+      "before_stat": "8 Options", "after_stat": "3 Options",
+      "switch_sec": 8.8
     }
   ]
 }
 ```
 
 <details>
-<summary>Full Episode 1 example (<code>episodes/ep01_hicks_law/episode.example.json</code>)</summary>
+<summary>Full annotated schema (<code>episodes/ep01_hicks_law/episode.example.json</code>)</summary>
 <br />
-See the annotated timing, dialogue lines, mood timeline, and UX card config in <a href="./episodes/ep01_hicks_law/episode.example.json"><code>episodes/ep01_hicks_law/episode.example.json</code></a>.
+See the complete declarative timing, dialogue, mood timeline, mid-shot <code>look_changes</code>, and card config in <a href="./episodes/ep01_hicks_law/episode.example.json"><code>episodes/ep01_hicks_law/episode.example.json</code></a>.
 </details>
 
   </td>
   <td width="42%" align="center" valign="middle">
-    <h4>2. Rendered 1080&times;1920 Output</h4>
-    <img src="./docs/showcase/ep01_preview.gif" width="290" alt="Episode 1 Hick's Law rendered preview" />
+    <h4>2. Example Output (Episode 1)</h4>
+    <img src="./docs/showcase/ep01_preview.gif" width="290" alt="Rendered output preview built with this local Blender and Python workflow" />
     <br />
-    <sub><i>Highlight loop: opening hook &amp; typing turn, over-the-shoulder monitor, glowing glass Lightboard sketch, crimson-to-gold fix reveal, and final smirk.</i></sub>
+    <sub><i>Example episode rendered locally with this workflow (paired with a custom private studio style pass).</i></sub>
   </td>
 </tr>
 </table>
 
 ---
 
+## Pipeline
+
+```mermaid
+flowchart TD
+    subgraph S1["1 · Audio & Cues"]
+        direction LR
+        A["episode.json"] --> P["prepare_nina_audio.py"]
+        V["Voice Track"] --> P
+        P --> C["master_48k.wav + cues.json"]
+    end
+
+    subgraph S2["2 · Headless Blender Render"]
+        direction LR
+        S["Studio .blend + Mixamo .fbx"] --> R["render_nina_episode.py"]
+        C --> R
+        R --> F["810×1440 JPEG Frames"]
+    end
+
+    subgraph S3["3 · Composite & Export"]
+        direction LR
+        F --> M["composite_nina_episode.py"]
+        M --> O["1080×1920 MP4 + 6-Panel QA"]
+    end
+```
+
+### Key modules
+- **Audio mastering & cue extraction (`scripts/prepare_nina_audio.py`):** Applies speakerphone EQ (`380 Hz–3.2 kHz`) to off-screen Boss lines, layers optional keyboard typing SFX synced to `typing_end_sec` and quiet room tone, and exports 30 fps speech RMS + speaker LED envelopes to `cues.json`.
+- **Mood state machine & lip-sync (`scripts/vrm_mood_engine.py`):** Holds persistent VRoid moods (`working_focused`, `curious_skeptical`, `earnest_explain`, `relieved_happy`, `bracing_suspicious`, `smug_smirk`, `flat_deadpan`) across cuts via cubic ramps instead of snapping to blank neutral. Couples a grapheme-to-viseme aligner with 30 fps speech RMS, caps bilabial `M/B/P` closures at 2 frames, mutes resting frown shapes during speech, and layers ponytail velocity lag.
+- **Mixamo-to-VRM retargeting (`scripts/render_nina_episode.py`):** Retargets Mixamo `Without Skin` `.fbx` clips onto VRM 0.0 / 1.0 armatures using world-space quaternion deltas (`dw = m_anim_world @ m_rest_world.inverted()`) solved parent-to-child. Supports mid-shot `look_changes`, `typing_end_sec` key-rest, step-held speaker mood colors, and `--patch START:END` partial re-renders.
+- **Starter compositor (`scripts/composite_nina_episode.py`):** Lanczos-upscales `810×1440` EEVEE frames to `1080×1920`, renders clean neutral hook/info overlays and speaker-coded subtitles, exports a 6-panel QA contact sheet, and muxes H.264 + 48 kHz AAC via FFmpeg.
+
+---
+
 ## Camera Rig
 
-Nine telephoto cinema cameras are set up in Python inside the locked office scene (`nina_ux_office.blend`): `nina_hero`, `nina_cu_explain`, `nina_cu`, `nina_side_profile`, `desk_overhead_angle`, `boss_speaker` (with optional `focus_on_nina` or `rack_to_nina`), `boss_puck_tight`, `ots_monitor`, and `office_wide`. Every cut adds subtle push-in drift via `add_living_camera_drift()`, while desk props and step-held speakerphone mood colors (`crimson` vs. `teal`) stay physically consistent across angles.
+Nine telephoto cameras are defined in Python inside the locked studio scene (`nina_hero`, `nina_cu_explain`, `nina_cu`, `nina_side_profile`, `desk_overhead_angle`, `boss_speaker`, `boss_puck_tight`, `ots_monitor`, and `office_wide`). Each shot picks a camera by name in `episode.json` and adds gentle push-in drift via `add_living_camera_drift()` while keeping props locked to the same world coordinates.
 
 <div align="center">
-  <img src="./docs/showcase/camera_rig_5panel.jpg" width="100%" alt="Five fixed camera angles in the locked 3D office scene" />
+  <img src="./docs/showcase/camera_rig_gallery.jpg" width="100%" alt="Six of the nine locked camera angles in the 3D studio scene" />
 </div>
 
 ---
 
 ## Iteration Log
 
-The first test pass took almost 32 minutes on a laptop and had stiff faces, floating props, and clipped fingers. Each subsequent pass targeted a concrete bug caught during frame review and folded the fix back into the scripts.
+The first test pass took almost 32 minutes on a laptop and had stiff faces, floating props, and clipped clothing. Each version targeted specific render-time or rigging issues caught in frame review and folded the fixes directly into the scripts.
 
 <div align="center">
-  <img src="./docs/showcase/evolution_v1_to_ep01.jpg" width="100%" alt="Progression from v1 baseline to v3 mood pass to Episode 1" />
+  <img src="./docs/showcase/evolution_v1_to_v3.jpg" width="100%" alt="Pipeline progression from v1 baseline to v2 mood pass to v3 final pipeline" />
 </div>
 
 <br />
 
 <details>
-<summary>View Episode 1 6-panel QA contact sheet</summary>
+<summary>View 6-panel QA contact sheet generated on export</summary>
 <br />
 <div align="center">
-  <img src="./docs/showcase/ep01_storyboard_qa.jpg" width="88%" alt="Episode 1 6-panel QA contact sheet" />
+  <img src="./docs/showcase/ep01_storyboard_qa.jpg" width="88%" alt="6-panel QA contact sheet verifying framing, overlays, and captions" />
   <br />
-  <sub><i>Generated on every composite pass to check hook headline, monitor UI, speakerphone turn, glowing Lightboard sketch, final smirk, and caption clearance before exporting.</i></sub>
+  <sub><i>Generated automatically on every composite run to check framing, monitor screen art, expressions, overlays, and caption clearance before publishing.</i></sub>
 </div>
 </details>
 
 ---
 
-## Pipeline
-
-```mermaid
-flowchart LR
-    A["episode.json<br/>(dialogue, moods, shots, cards)"] --> B["prepare_nina_audio.py<br/>intercom EQ, chime, room tone"]
-    V["Voice Track<br/>(.mp3 / .wav)"] --> B
-    B --> C["master_48k.wav + cues.json<br/>(30 fps LED & speech envelopes)"]
-    C --> D["render_nina_episode.py<br/>Blender 5.3 EEVEE<br/>Mixamo retarget + mood engine"]
-    A --> D
-    S["Office Set (.blend)<br/>+ Mixamo Clips (.fbx)"] --> D
-    D --> E["810x1440 JPEG frames<br/>(--stills / --video / --patch)"]
-    E --> F["composite_nina_episode.py<br/>Lanczos 1080x1920, UX cards,<br/>captions + 6-panel QA sheet"]
-    C --> F
-    F --> G["Final Short (.mp4)<br/>1080x1920, 30fps, 48kHz AAC"]
-```
-
-### Mood state machine & lip-sync (`scripts/vrm_mood_engine.py`)
-VRoid characters snap back to blank neutral if shape keys are driven independently per beat. `vrm_mood_engine.py` tracks active mood presets (`working_focused`, `curious_skeptical`, `earnest_explain`, `relieved_happy`, `bracing_suspicious`, `smug_smirk`, `upset_exasperated`, `flat_deadpan`) across cuts using cubic ramps and holds per-shot gaze steady to prevent unwanted eye drift.
-
-For lip-sync, a grapheme-to-viseme aligner combines the written English line with the 30 fps speech RMS envelope to key `A/I/U/E/O/Close` shape keys. Narrow vowels include a vertical jaw component so mouth motion reads clearly on phone screens, bilabial `M/B/P` closures cap at 2 frames, resting frown keys mute during speech, and blinks use `max(mood_close, blink)` so half-lidded expressions stay intact. Secondary motion layers subtle chest breathing (letting Mixamo idle breathing drive naturally without cloth jiggle), smooth mid-shot `look_changes` toward the speakerphone, and velocity-lagged `J_Sec_Hair*` ponytail movement.
-
-### Mixamo to VRM retargeting (`scripts/render_nina_episode.py`)
-Standard `Without Skin` Mixamo `.fbx` clips are retargeted onto VRM 0.0 / 1.0 bones using world-space rest-to-animated quaternion deltas (`dw = m_anim_world @ m_rest_world.inverted()`) solved parent-to-child to avoid twisted wrists. Typing loops ping-pong on the home row with `typing_end_sec` key-rest support, and posture changes (`typing` vs. `idle`) only happen on camera cuts so hands never clip through the desk mid-shot.
-
-### 35mm optical pass, glowing Lightboard & captions (`scripts/composite_nina_episode.py`)
-The compositor upscales `810×1440` JPEGs to `1080×1920` via Lanczos, applies a 1997 cel-anime 35mm optical pass (subtle `1 px` RGB chromatic fringe, midnight cobalt shadow lift, crimson/teal atmosphere, light-only halation, and animated film grain), and draws transparent above-head **glowing Lightboard** diagrams (`Futura Condensed` headlines, `Menlo` monospace tags, stroke-by-stroke wireframe boxes with 5 fps anime line-boil, crimson `X` slash, and warm gold `[ MAIN PICK ]` loop) synced to acoustic keyboard typing and glass-marker SFX in `prepare_nina_audio.py`, paired with sharp-corner Criterion ivory subtitles.
-
----
-
 ## Benchmarks
 
-Measured on an Apple Silicon MacBook rendering 606 frames (`20.2s` at `30 fps`, final output `1080×1920`) in headless Blender 5.3 EEVEE:
+Measured on an Apple Silicon MacBook rendering a 606-frame (`20.2s` at `30 fps`, output `1080×1920`) benchmark pass in headless Blender 5.3 EEVEE:
 
 | Pass | Changes Tested | Wall Time | Speedup |
 | :--- | :--- | :---: | :---: |
@@ -164,44 +173,44 @@ Measured on an Apple Silicon MacBook rendering 606 frames (`20.2s` at `30 fps`, 
 - Blender 5.3+ with the official `VRM format` extension installed
 - Python 3.10+ and `pip install -r requirements.txt` (`Pillow`)
 - FFmpeg (`libx264` + `aac`)
-- Local assets (not committed to Git): your `.blend` studio scene with a VRM 0.0 character, Mixamo `Without Skin` `.fbx` clips (`Typing.fbx`, `Sitting Idle.fbx`), and voice audio (`.mp3` or `.wav`)
+- Local assets (not committed to Git): your `.blend` studio scene with a VRM 0.0 or 1.0 character, Mixamo `Without Skin` `.fbx` clips (`Typing.fbx`, `Sitting Idle.fbx`), and a voice recording (`.mp3` or `.wav`)
 
 ### Run an Episode
 ```bash
-# 1. Process audio (Boss speakerphone EQ, chime, office ambience) and extract cues.json
+# 1. Process audio (Boss speakerphone EQ, room tone) and extract cues.json
 python3 scripts/prepare_nina_audio.py \
   --episode episodes/ep01_hicks_law/episode.example.json \
-  --out-dir /tmp/ep01
+  --out-dir /tmp/ep_demo
 
-# 2a. Render 6 quick QA stills (~10s) to verify framing and moods before committing to video
+# 2a. Render quick QA stills (~10s) to verify framing and moods before committing to video
 blender -b --python scripts/render_nina_episode.py -- \
   --episode episodes/ep01_hicks_law/episode.example.json \
-  --cues /tmp/ep01/cues.json \
-  --out-dir /tmp/ep01/render --stills
+  --cues /tmp/ep_demo/cues.json \
+  --out-dir /tmp/ep_demo/render --stills
 
-# 2b. Full render (~4 to 7 min) or re-render specific frame ranges with --patch 88:161 (~35s)
+# 2b. Full render (~4 to 7 min) or re-render specific frame ranges with --patch 1:150 (~45s)
 blender -b --python scripts/render_nina_episode.py -- \
   --episode episodes/ep01_hicks_law/episode.example.json \
-  --cues /tmp/ep01/cues.json \
-  --out-dir /tmp/ep01/render --video
+  --cues /tmp/ep_demo/cues.json \
+  --out-dir /tmp/ep_demo/render --video
 
-# 3. Upscale, draw hook/UX cards and captions, mux audio, and save 6-panel QA sheet
+# 3. Upscale, composite starter overlays + captions, mux audio, and save 6-panel QA sheet
 python3 scripts/composite_nina_episode.py \
   --episode episodes/ep01_hicks_law/episode.example.json \
-  --cues /tmp/ep01/cues.json \
-  --frames /tmp/ep01/render/frames \
-  --audio /tmp/ep01/master_48k.wav \
-  --out /tmp/ep01/ep01_final.mp4 \
-  --qa-out /tmp/ep01/ep01_qa.jpg
+  --cues /tmp/ep_demo/cues.json \
+  --frames /tmp/ep_demo/render/frames \
+  --audio /tmp/ep_demo/master_48k.wav \
+  --out /tmp/ep_demo/demo_final.mp4 \
+  --qa-out /tmp/ep_demo/demo_qa.jpg
 ```
 
 ---
 
 ## Limitations
 
-- **Bring your own assets:** Private `.vrm` models, `.blend` scenes, Mixamo `.fbx` clips, and voice audio are excluded via `.gitignore`. Paths in `episode.example.json` need to point to your local files.
-- **Tested environment:** Built and benchmarked on macOS (Apple Silicon Metal) with Blender 5.3. Font paths in `composite_nina_episode.py` default to macOS system fonts (`Avenir Next.ttc`) with fallback to Pillow's default font if unavailable on Linux/Windows.
-- **English heuristic lip-sync:** `align_dialogue_visemes()` uses English spelling-to-viseme rules coupled to audio RMS rather than forced phonetic alignment. It holds up well at mobile sizes, though non-English lines or fast tongue-twisters will look less exact.
+- **Bring your own assets:** Private `.vrm` models, `.blend` scenes, Mixamo `.fbx` clips, and voice audio are excluded via `.gitignore`. Point `episode.example.json` to your own local files.
+- **Tested environment:** Built and benchmarked on macOS (Apple Silicon Metal) with Blender 5.3. Font paths in `composite_nina_episode.py` default to macOS/Linux sans-serif fonts with fallback to Pillow's default font.
+- **English heuristic lip-sync:** `align_dialogue_visemes()` uses English spelling-to-viseme rules coupled to audio RMS rather than forced phonetic alignment. It holds up well at mobile sizes, though non-English lines or rapid tongue-twisters will look less exact.
 - **Headless VRM add-on quirk:** In headless Blender, calling `bpy.ops.wm.read_factory_settings()` disables installed extensions including `VRM format`. The runner opens the template `.blend` directly instead.
 
 ---
@@ -211,15 +220,15 @@ python3 scripts/composite_nina_episode.py \
 ```text
 3d-ux-studio/
 ├── scripts/
-│   ├── prepare_nina_audio.py       # Boss intercom EQ, chime, room tone & cues.json
-│   ├── vrm_mood_engine.py          # VRoid mood state machine, visemes, breathing & hair lag
+│   ├── prepare_nina_audio.py       # Speakerphone EQ, room tone & 30 fps cues.json
+│   ├── vrm_mood_engine.py          # VRoid mood state machine, visemes & hair lag
 │   ├── render_nina_episode.py      # Headless Blender 5.3 runner (--stills / --video / --patch)
-│   └── composite_nina_episode.py   # Lanczos upscale, UX cards, captions & 6-panel QA sheet
+│   └── composite_nina_episode.py   # Clean starter compositor (upscale, overlays, captions & QA)
 ├── episodes/
 │   └── ep01_hicks_law/
-│       └── episode.example.json    # Annotated Episode 1 (Hick's Law) config
+│       └── episode.example.json    # Declarative episode schema example
 ├── docs/
-│   └── showcase/                   # Dark/light banners, iteration strip, 5-cam gallery & GIF
+│   └── showcase/                   # Dark/light banners, v1-to-v3 strip, camera gallery & GIF
 ├── requirements.txt
 ├── .gitignore
 └── LICENSE

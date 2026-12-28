@@ -1,150 +1,70 @@
 {
-  "audio_path": "./assets/ep01_voice.mp3",
-  "ambience_path": "./assets/office_twilight_ambience.mp3",
+  "audio_path": "./assets/sample_voice.mp3",
+  "ambience_path": "./assets/office_room_tone.mp3",
   "ambience_db": -28.0,
   "lead_in_sec": 0.05,
   "tail_pad_sec": 0.25,
   "lighting_mood": "twilight",
-  "visual_style": "perfect_blue",
-  "monitor_ui_png": "./assets/ep01_8plans_screen.png",
+  "monitor_ui_png": "./assets/sample_monitor_ui.png",
   "hook_pill": {
-    "kicker": "UX CASE FILE",
-    "text": "8 plans killed their sign-ups.",
-    "lines": ["8 PLANS KILLED", "THEIR SIGN-UPS."],
+    "kicker": "UX CASE STUDY",
+    "lines": ["TOO MANY OPTIONS", "SLOW USERS DOWN."],
     "start": 0.0,
-    "end": 2.35,
+    "end": 2.4,
     "y": 176
   },
   "dialogue": [
     {
-      "start": 0.00, "end": 2.25, "speaker": "Boss",
-      "text": "Nina, we added eight pricing plans last week",
-      "lines": ["Nina, we added eight", "pricing plans last week"]
+      "start": 0.00, "end": 2.60, "speaker": "Boss",
+      "text": "We added eight options to the page and conversions dropped.",
+      "lines": ["We added eight options to the page", "and conversions dropped."]
     },
     {
-      "start": 2.26, "end": 3.88, "speaker": "Boss",
-      "text": "and sign-ups just dropped.",
-      "lines": ["and sign-ups just dropped."]
+      "start": 2.85, "end": 5.40, "speaker": "Nina",
+      "text": "When choices pile up, people hesitate instead of clicking.",
+      "lines": ["When choices pile up,", "people hesitate instead of clicking."]
     },
     {
-      "start": 4.20, "end": 4.98, "speaker": "Boss",
-      "text": "What's going on?",
-      "lines": ["What's going on?"]
+      "start": 5.70, "end": 7.10, "speaker": "Boss",
+      "text": "So how do we fix it?",
+      "lines": ["So how do we fix it?"]
     },
     {
-      "start": 5.25, "end": 5.82, "speaker": "Nina",
-      "text": "Eight?",
-      "lines": ["Eight?"]
-    },
-    {
-      "start": 6.16, "end": 7.36, "speaker": "Nina",
-      "text": "Isn't that a bit much?",
-      "lines": ["Isn't that a bit much?"]
-    },
-    {
-      "start": 7.68, "end": 9.98, "speaker": "Boss",
-      "text": "I figured more options meant more customers.",
-      "lines": ["I figured more options", "meant more customers."]
-    },
-    {
-      "start": 10.30, "end": 11.65, "speaker": "Nina",
-      "text": "Usually the opposite.",
-      "lines": ["Usually the opposite."]
-    },
-    {
-      "start": 12.00, "end": 14.16, "speaker": "Nina",
-      "text": "Too many choices just make people freeze.",
-      "lines": ["Too many choices just", "make people freeze."]
-    },
-    {
-      "start": 14.50, "end": 15.22, "speaker": "Boss",
-      "text": "Seriously?",
-      "lines": ["Seriously?"]
-    },
-    {
-      "start": 15.56, "end": 17.38, "speaker": "Nina",
-      "text": "Yeah, it's called Hick's Law.",
-      "lines": ["Yeah, it's called", "Hick's Law."]
-    },
-    {
-      "start": 17.90, "end": 20.85, "speaker": "Nina",
-      "text": "Give people too many options, and it's just harder to pick.",
-      "lines": ["Give people too many options,", "and it's just harder to pick."]
-    },
-    {
-      "start": 21.18, "end": 22.34, "speaker": "Boss",
-      "text": "So what do we do?",
-      "lines": ["So what do we do?"]
-    },
-    {
-      "start": 22.60, "end": 25.32, "speaker": "Nina",
-      "text": "Drop it to three and highlight one as the main pick.",
-      "lines": ["Drop it to three and highlight", "one as the main pick."]
-    },
-    {
-      "start": 25.84, "end": 28.54, "speaker": "Boss",
-      "text": "Honestly, I couldn't even decide between the eight.",
-      "lines": ["Honestly... I couldn't even", "decide between the eight."]
-    },
-    {
-      "start": 28.86, "end": 29.76, "speaker": "Nina",
-      "text": "Exactly.",
-      "lines": ["Exactly."]
+      "start": 7.35, "end": 10.60, "speaker": "Nina",
+      "text": "Cut it to three options and highlight one recommended choice.",
+      "lines": ["Cut it to three options and highlight", "one recommended choice."]
     }
   ],
   "moods": [
-    { "start_sec": 0.0,   "mood": "working_focused",    "blend_frames": 1 },
-    { "start_sec": 4.9,   "mood": "curious_skeptical",  "blend_frames": 9 },
-    { "start_sec": 6.0,   "mood": "bracing_suspicious", "blend_frames": 10 },
-    { "start_sec": 10.1,  "mood": "earnest_explain",    "blend_frames": 12 },
-    { "start_sec": 12.0,  "mood": "bracing_suspicious", "blend_frames": 10 },
-    { "start_sec": 15.05, "mood": "earnest_explain",    "blend_frames": 6 },
-    { "start_sec": 22.4,  "mood": "relieved_happy",     "blend_frames": 10 },
-    { "start_sec": 28.3,  "mood": "smug_smirk",         "blend_frames": 8 }
+    { "start_sec": 0.0, "mood": "working_focused",   "blend_frames": 1 },
+    { "start_sec": 2.6, "mood": "curious_skeptical", "blend_frames": 8 },
+    { "start_sec": 5.6, "mood": "earnest_explain",   "blend_frames": 8 },
+    { "start_sec": 9.8, "mood": "relieved_happy",    "blend_frames": 10 }
   ],
   "shots": [
     {
       "start_sec": 0.00, "cam": "nina_hero", "posture": "typing",
-      "look": "monitor", "typing_end_sec": 2.35, "speaker_mood": "crimson",
-      "look_changes": [{ "at_sec": 2.20, "look": "speaker", "blend_sec": 0.45 }]
+      "look": "monitor", "typing_end_sec": 2.20, "speaker_mood": "crimson",
+      "look_changes": [{ "at_sec": 2.10, "look": "speaker", "blend_sec": 0.40 }]
     },
-    { "start_sec": 5.10,  "cam": "nina_cu",         "posture": "idle", "look": "speaker",    "speaker_mood": "crimson", "head_roll": 5.0 },
-    { "start_sec": 7.55,  "cam": "ots_monitor",     "posture": "idle", "look": "monitor",    "speaker_mood": "crimson" },
-    { "start_sec": 10.15, "cam": "boss_speaker",    "posture": "idle", "look": "speaker",    "speaker_mood": "crimson", "focus_on_nina": true, "head_roll": -3.5 },
-    { "start_sec": 14.42, "cam": "boss_puck_tight", "posture": "idle", "look": "camera",     "speaker_mood": "crimson" },
-    { "start_sec": 15.40, "cam": "nina_cu_explain", "posture": "idle", "look": "camera",     "speaker_mood": "teal" },
-    { "start_sec": 21.10, "cam": "nina_hero",       "posture": "idle", "look": "speaker",    "speaker_mood": "crimson" },
-    { "start_sec": 22.50, "cam": "nina_cu_explain", "posture": "idle", "look": "camera",     "speaker_mood": "teal" },
-    { "start_sec": 25.40, "cam": "nina_hero",       "posture": "idle", "look": "speaker",    "speaker_mood": "teal" },
-    { "start_sec": 28.70, "cam": "nina_cu",         "posture": "idle", "look": "side_smirk", "speaker_mood": "teal", "head_roll": 5.0 }
+    { "start_sec": 2.75, "cam": "ots_monitor",     "posture": "idle", "look": "monitor", "speaker_mood": "crimson" },
+    { "start_sec": 5.55, "cam": "boss_puck_tight", "posture": "idle", "look": "camera",  "speaker_mood": "crimson" },
+    { "start_sec": 7.20, "cam": "nina_cu_explain", "posture": "idle", "look": "camera",  "speaker_mood": "teal" }
   ],
   "ux_cards": [
     {
-      "start": 15.55,
-      "end": 21.05,
-      "mode": "grid_before",
-      "badge": "UX CASE FILE",
-      "law": "HICK'S LAW",
-      "title_lines": ["TOO MANY CHOICES", "MAKE USERS FREEZE."],
-      "underline_word": "FREEZE.",
-      "box_count": 8,
-      "count_label": "08 PLANS",
-      "tag_label": "DECISION PARALYSIS"
-    },
-    {
-      "start": 22.50,
-      "end": 25.38,
-      "mode": "grid_before_to_after",
-      "badge": "UX CASE FILE",
-      "law": "HICK'S LAW",
-      "title_lines": ["CUT 8 PLANS TO 3."],
-      "underline_word": "3.",
-      "before_count": 8,
-      "after_count": 3,
-      "before_label": "08 PLANS",
-      "after_label": "03 PLANS",
-      "highlight_tag": "[ MAIN PICK ]"
+      "start": 7.25,
+      "end": 10.70,
+      "switch_sec": 8.80,
+      "badge": "HICK'S LAW",
+      "title": "Fewer choices = faster decisions",
+      "before_label": "BEFORE",
+      "before_stat": "8 Options",
+      "before_note": "Decision friction",
+      "after_label": "THE FIX",
+      "after_stat": "3 Options",
+      "after_note": "1 clear default"
     }
   ],
-  "slow_blink_sec": 26.6
+  "slow_blink_sec": 9.6
 }
