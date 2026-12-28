@@ -381,12 +381,8 @@ def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
             br_q = Euler((math.radians(breath * 0.25), math.radians(+torso_yaw * 0.35 + sway * 0.35), 0.0), 'XYZ').to_quaternion()
             local_q = (local_q @ br_q).normalized()
         elif v_name in ("J_Bip_L_Shoulder", "J_Bip_R_Shoulder"):
-            # Zero artificial shoulder Z-pumping (stops white sleeve sliding through green vest on every breath!)
+            # Zero artificial shoulder Z-pumping (stops clothes shifting awkwardly on every breath!)
             pass
-        elif v_name in ("J_Bip_L_UpperArm", "J_Bip_R_UpperArm") and not is_typing:
-            # Tiny 4.5 deg outward arm clearance in idle shots so loose white sleeves rest cleanly outside the green vest!
-            sgn = 1.0 if "_L_" in v_name else -1.0
-            local_q = (local_q @ Euler((0.0, 0.0, math.radians(sgn * 4.5)), 'XYZ').to_quaternion()).normalized()
         elif v_name == "J_Bip_C_Head":
             local_q = Quaternion((1, 0, 0, 0)).slerp(local_q, 0.32)
             add_q = Euler(
