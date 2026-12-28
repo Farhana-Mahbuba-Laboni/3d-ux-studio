@@ -583,6 +583,8 @@ c_cu = ensure_cam("Cam_Nina_CU")
 c_exp = ensure_cam("Cam_Nina_CU_Explain")
 c_hero = ensure_cam("Cam_Nina_Hero_68")
 c_puck = ensure_cam("Cam_BossPuck_Tight")
+c_prof = ensure_cam("Cam_Nina_SideProfile")
+c_high = ensure_cam("Cam_Desk_Overhead")
 
 boss_base = (spk_pos.x + 0.19, spk_pos.y - 0.54, spk_pos.z + 0.21)
 c_boss.location = Vector(boss_base)
@@ -600,6 +602,25 @@ c_puck.data.dof.use_dof = True
 c_puck.data.dof.focus_object = spk_obj
 c_puck.data.dof.aperture_fstop = 3.2
 point_at(c_puck, (spk_pos.x - 0.01, spk_pos.y + 0.02, spk_pos.z + 0.01))
+
+# Intimate 58mm Satoshi Kon 3/4 side-profile (clear of monitor & lamp, glasses catching monitor glow!)
+prof_base = (-1.05, -0.45, eyes_mid.z + 0.02)
+c_prof.location = Vector(prof_base)
+c_prof.data.lens = 58.0
+c_prof.data.dof.use_dof = True
+c_prof.data.dof.focus_object = focus_empty
+c_prof.data.dof.aperture_fstop = 4.2
+point_at(c_prof, (eyes_mid.x + 0.04, eyes_mid.y - 0.02, eyes_mid.z - 0.12))
+
+# High-angle 40mm designer desk shot (typing hands + mechanical keyboard + crimson speaker puck + mug!)
+high_base = (0.62, -1.42, 1.66)
+c_high.location = Vector(high_base)
+c_high.data.lens = 40.0
+c_high.data.dof.use_dof = True
+c_high.data.dof.focus_object = None
+c_high.data.dof.focus_distance = 1.22
+c_high.data.dof.aperture_fstop = 4.8
+point_at(c_high, (-0.04, -0.52, 0.80))
 
 ots_base = (0.46, 0.34, 1.36)
 c_ots.location = Vector(ots_base)
@@ -646,13 +667,15 @@ point_at(c_hero, (eyes_mid.x + 0.08, eyes_mid.y - 0.22, eyes_mid.z - 0.07))
 
 # Calm, hypnotic slow cinema creep drift (zero frantic whip-zooms!)
 CAM_MAP = {
-    "nina_hero":       (c_hero, hero_base, (-0.012, 0.045,  0.002)),
-    "boss_speaker":    (c_boss, boss_base, (-0.015, 0.035, -0.006)),
-    "boss_puck_tight": (c_puck, puck_base, (-0.010, 0.020, -0.004)),
-    "ots_monitor":     (c_ots,  ots_base,  (-0.020, -0.035, -0.005)),
-    "office_wide":     (c_wide, wide_base, (-0.020, 0.045, -0.006)),
-    "nina_cu":         (c_cu,   cu_base,   (-0.010, 0.045,  0.002)),
-    "nina_cu_explain": (c_exp,  exp_base,  (-0.010, 0.040,  0.002)),
+    "nina_hero":           (c_hero, hero_base, (-0.012, 0.045,  0.002)),
+    "nina_side_profile":   (c_prof, prof_base, ( 0.014, 0.030,  0.002)),
+    "desk_overhead_angle": (c_high, high_base, (-0.015, 0.030, -0.010)),
+    "boss_speaker":        (c_boss, boss_base, (-0.015, 0.035, -0.006)),
+    "boss_puck_tight":     (c_puck, puck_base, (-0.010, 0.020, -0.004)),
+    "ots_monitor":         (c_ots,  ots_base,  (-0.020, -0.035, -0.005)),
+    "office_wide":         (c_wide, wide_base, (-0.020, 0.045, -0.006)),
+    "nina_cu":             (c_cu,   cu_base,   (-0.010, 0.045,  0.002)),
+    "nina_cu_explain":     (c_exp,  exp_base,  (-0.010, 0.040,  0.002)),
 }
 
 # Build timeline markers + living camera drift + optional Rack Focus keyframes automatically!
