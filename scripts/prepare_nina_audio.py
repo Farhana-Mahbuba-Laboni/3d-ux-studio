@@ -127,37 +127,87 @@ def main():
                 env = math.sin(math.pi * (k / sn)) ** 0.65
                 sfx_track[s0 + k] += (math.sin(math.tau * freq * tk) + 0.18 * math.sin(math.tau * freq * 2.0 * tk)) * env * amp
 
-    def add_ui_pop(start_t, freq_lo=420.0, freq_hi=680.0, dur=0.075, amp=0.08):
-        """Subtle tactile pop when an editorial UX title appears."""
+    def add_crt_static_sfx(start_t, dur=0.16, amp=0.068):
+        """Warm 90s CRT 'jhir jhir' static burst + tiny TV relay click (J-cut pre-lap before card)."""
         s0 = int(start_t * SR)
         sn = int(dur * SR)
-        phase = 0.0
+        rng = random.Random(int(start_t * 10000) + 1997)
+        lp, hp_prev = 0.0, 0.0
         for k in range(sn):
             if 0 <= s0 + k < total_n:
                 p = k / max(1, sn - 1)
-                f = freq_lo + (freq_hi - freq_lo) * (1.0 - (1.0 - p) ** 2)
-                phase += math.tau * f / SR
-                env = math.sin(math.pi * p) * ((1.0 - p) ** 0.5)
-                sfx_track[s0 + k] += math.sin(phase) * env * amp
-
-    def add_crimson_slash_sfx(start_t, dur=0.14, amp=0.095):
-        """Crisp subtle 90s film-wipe / ink slash + warm harmonic resolve on switch_sec."""
-        s0 = int(start_t * SR)
-        sn = int(dur * SR)
-        rng = random.Random(int(start_t * 1000))
-        prev = 0.0
-        for k in range(sn):
-            if 0 <= s0 + k < total_n:
-                p = k / max(1, sn - 1)
-                # Filtered crisp paper/brush whoosh
-                white = rng.uniform(-1.0, 1.0)
-                bp = white - prev * 0.65
-                prev = white * 0.55 + prev * 0.45
-                env = (math.sin(math.pi * p) ** 1.3) * (1.0 - 0.35 * p)
-                # Tiny warm bell resolve at end of slash
                 tk = k / SR
-                bell = math.sin(math.tau * 784.0 * tk) * math.exp(-tk * 22.0) * 0.45
-                sfx_track[s0 + k] += (bp * 0.38 * env + bell) * amp
+                # Band-passed warm CRT static (~700 Hz - 4.2 kHz, never harsh white noise)
+                w = rng.uniform(-1.0, 1.0)
+                lp = lp * 0.62 + w * 0.38
+                bp = lp - hp_prev * 0.78
+                hp_prev = lp * 0.32 + hp_prev * 0.68
+                # Subtle 60Hz CRT raster hum + crisp mechanical relay click at onset
+                hum = math.sin(math.tau * 120.0 * tk) * 0.14
+                click = math.sin(math.tau * 1850.0 * tk) * math.exp(-tk * 320.0) * 0.55
+                # Fast attack, smooth fade right as static clears
+                env = min(1.0, p / 0.12) * ((1.0 - p) ** 0.72)
+                sfx_track[s0 + k] += (bp * 1.45 + hum + click) * env * amp
+
+    def add_marker_draw_sfx(start_t, dur=0.52, strokes=4, amp=0.050):
+        """Soft felt-tip / glass lightboard marker sketch strokes synced to box drawing."""
+        s0 = int(start_t * SR)
+        sn = int(dur * SR)
+        rng = random.Random(int(start_t * 10000) + 77)
+        lp, hp_prev = 0.0, 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                p = k / max(1, sn - 1)
+                w = rng.uniform(-1.0, 1.0)
+                # Warm mid-band dry-marker friction texture
+                lp = lp * 0.70 + w * 0.30
+                bp = lp - hp_prev * 0.84
+                hp_prev = lp * 0.25 + hp_prev * 0.75
+                # Rhythmic stroke velocity pulses (shh-shh-shh-shh)
+                pulse = (math.sin(math.pi * p * strokes) ** 2) * 0.85 + 0.15
+                env = min(1.0, p / 0.08) * min(1.0, (1.0 - p) / 0.12) * pulse
+                sfx_track[s0 + k] += bp * 1.65 * env * amp
+
+    def add_marker_slash_sfx(start_t, dur=0.14, amp=0.086):
+        """Crisp single fast marker cross-out slash ('shhhk!') on glass."""
+        s0 = int(start_t * SR)
+        sn = int(dur * SR)
+        rng = random.Random(int(start_t * 10000) + 33)
+        lp, hp_prev = 0.0, 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                p = k / max(1, sn - 1)
+                w = rng.uniform(-1.0, 1.0)
+                lp = lp * 0.56 + w * 0.44
+                bp = lp - hp_prev * 0.76
+                hp_prev = lp * 0.35 + hp_prev * 0.65
+                # Quick swoosh pitch sweep + crisp paper/glass bite
+                tk = k / SR
+                swoosh = math.sin(math.tau * (420.0 + 780.0 * (1.0 - p)) * tk) * 0.18
+                env = (math.sin(math.pi * p) ** 1.15) * (1.0 - 0.25 * p)
+                sfx_track[s0 + k] += (bp * 1.55 + swoosh) * env * amp
+
+    def add_gold_loop_chime(start_t, dur=0.28, amp=0.068):
+        """Smooth marker-circle swoop + gentle warm harmonic chime on [MAIN PICK]."""
+        s0 = int(start_t * SR)
+        sn = int(dur * SR)
+        rng = random.Random(int(start_t * 10000) + 88)
+        lp, hp_prev = 0.0, 0.0
+        for k in range(sn):
+            if 0 <= s0 + k < total_n:
+                p = k / max(1, sn - 1)
+                tk = k / SR
+                w = rng.uniform(-1.0, 1.0)
+                lp = lp * 0.72 + w * 0.28
+                bp = lp - hp_prev * 0.82
+                hp_prev = lp * 0.28 + hp_prev * 0.72
+                swoop = bp * 1.1 * math.sin(math.pi * min(1.0, p / 0.75)) if p < 0.75 else 0.0
+                # Delicate warm chime right as circle closes
+                chime = 0.0
+                if tk >= 0.08:
+                    tc = tk - 0.08
+                    chime = (math.sin(math.tau * 784.0 * tc) * 0.65 + math.sin(math.tau * 1174.6 * tc) * 0.35) * math.exp(-tc * 16.0)
+                sfx_track[s0 + k] += (swoop * 0.42 + chime * 0.72) * amp
 
     # Quick intercom chime layered UNDER opening word (zero pre-speech delay!)
     if boss_wins:
@@ -199,15 +249,36 @@ def main():
                     step_dt += rng_t.uniform(0.18, 0.32)
                 cur += step_dt
 
-    # Sync crisp subtle SFX to Option B UX title entrances and crimson slash switches
+    # Sync tactile Retro-Tech Lightboard SFX to UX cards:
+    # 1. Warm CRT 'jhir jhir' static J-cut pre-lap (starts 0.06s BEFORE card pops on!)
+    # 2. Marker-on-glass sketch strokes as boxes draw
+    # 3. Double crimson marker cross-out ('shhhk-shhhk') + gold circle loop chime on Beat 2
     for card in ep.get("ux_cards", []):
         cst = float(card["start"]) + lead_in
-        add_ui_pop(cst)
-        sw = card.get("switch_sec")
-        if sw is not None:
-            sw_t = float(sw) + lead_in
-            if sw_t <= float(card["end"]) + lead_in:
-                add_crimson_slash_sfx(sw_t)
+        cen = float(card["end"]) + lead_in
+        mode = card.get("mode", "grid_before")
+
+        # 0.06s audio pre-lap leading straight into the 3-frame card-only CRT static snap!
+        add_crt_static_sfx(max(0.0, cst - 0.06), dur=0.16, amp=0.068)
+
+        if mode == "grid_before":
+            # Soft marker drawing strokes as the 8 wireframe boxes sketch on
+            add_marker_draw_sfx(cst + 0.20, dur=0.54, strokes=4, amp=0.048)
+            # Quick crimson underline zip under keyword
+            if card.get("underline_word"):
+                add_marker_slash_sfx(cst + 0.78, dur=0.14, amp=0.064)
+        else:
+            # Beat 2: Two fast crimson marker cross-out slashes ('shhhk-shhhk') on the X!
+            add_marker_slash_sfx(cst + 0.18, dur=0.15, amp=0.088)
+            add_marker_slash_sfx(cst + 0.36, dur=0.15, amp=0.088)
+            # Quick marker draw on arrow + 3 boxes
+            add_marker_draw_sfx(cst + 0.56, dur=0.38, strokes=3, amp=0.045)
+            # Smooth gold circle swoop + warm subtle chime on [MAIN PICK]
+            add_gold_loop_chime(cst + 0.98, dur=0.30, amp=0.072)
+
+        # Tiny subtle CRT power-off tick right as the card closes
+        if cen - 0.06 > cst + 0.4:
+            add_crt_static_sfx(cen - 0.065, dur=0.07, amp=0.036)
 
     # Office room ambience
     amb_l = [0.0] * total_n
