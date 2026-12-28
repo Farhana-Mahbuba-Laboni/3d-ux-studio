@@ -176,7 +176,7 @@ def wrap_lines(text, max_chars=24, max_lines=2):
 def build_hook_title(hook_cfg, alpha=1.0):
     """Option B 90s Anime Frame-0 Opening Title (no card box): crimson rule + tracked kicker + ivory serif."""
     text = hook_cfg["text"]
-    kicker = hook_cfg.get("kicker", "UX CASE").upper()
+    kicker = hook_cfg.get("kicker", "UX CASE FILE").upper()
     y0 = int(hook_cfg.get("y", 252))
     lines = hook_cfg.get("lines") or wrap_lines(text, max_chars=22, max_lines=2)
 
@@ -220,8 +220,8 @@ def build_floating_ux_card(card, t):
     y0 = int(card.get("y", 252)) + slide_y
 
     # Crimson hairline rule + tracked uppercase kicker
-    badge = card.get("badge", "UX CASE").upper()
-    kicker = card.get("kicker", f"UX CASE  ·  {badge}").upper()
+    badge = card.get("badge", "UX PSYCHOLOGY").upper()
+    kicker = card.get("kicker", f"UX CASE FILE  ·  {badge}").upper()
     d.rectangle([lx, y0 + 13, lx + 58, y0 + 18], fill=CRIMSON)
     d.text((lx + 76, y0), kicker, font=FONT_KICKER, fill=CRIMSON_KICKER)
 

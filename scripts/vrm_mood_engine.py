@@ -1,17 +1,26 @@
-"""VRoid (VRM 0.0) mood state machine, phoneme lip-sync, and secondary motion helpers.
+"""Reusable Automatic VRoid (VRM 0.0) Mood, Phoneme Lip-Sync & Living Physics Engine.
 
-Modules included:
-  1. Mood state machine: keeps facial presets active across cuts with smooth cubic
-     ramps (12 to 16 frames) instead of snapping back to neutral between beats.
-  2. Text + audio phoneme aligner (`align_dialogue_visemes`): maps English lines
-     and 30 fps RMS envelopes onto VRM A/I/U/E/O/Close shape keys with mobile-safe
-     vertical jaw openings and <=2-frame bilabial closures.
-  3. Non-destructive blinks and brow emphasis: combines blink pulses via
-     max(mood_close, blink) while keeping resting brows active during speech.
-  4. Body, eye-line, and hair follow-through: cubic head turns, eye-bone targeting
-     (monitor, speaker, camera, ceiling_sigh), 0.25 Hz chest breathing, subtle
-     talking nods, and spring-damped J_Sec_Hair* ponytail lag.
-  5. Camera drift (`add_living_camera_drift`): subtle slow push-in per shot.
+Permanently fixes every classic 3D animation stiffness/robot issue across ALL episodes:
+  1. Emotional Persistence (State Machine): Characters NEVER snap back to blank
+     VRoid neutral between cuts or after gestures (e.g., facepalms). Smooth cubic
+     blends with customizable buildup speeds (e.g., 12-16f gradual annoyance!).
+  2. True Text+Audio Phoneme Viseme Aligner (`align_dialogue_visemes`):
+     Converts actual spoken English lines + audio RMS envelope into real distinct
+     visemes (bilabial M/B/P lip closures, rounded O/U, wide E/I, open A) so mouths
+     form real consonant/vowel shapes instead of simple vertical volume flapping.
+  3. Smart Lip-Sync Mouth Hand-off + Dialogue Brow Micro-Emphasis:
+     Brows & eyes stay 100% locked in active mood during speech (+ subtle syllable
+     brow emphasis pulses), while resting mouth shapes smoothly dip for vowels and
+     return cleanly on pauses. Non-destructive blinks use max(mood_close, blink).
+  4. Living Body, Eye-Line, Breathing & Ponytail Secondary Physics:
+     - Smooth cubic ease-in/out head turns (ZERO linear snaps!)
+     - Real eye-bone tracking (`J_Adj_L_FaceEye` / `J_Adj_R_FaceEye`) toward real
+       scene targets (`monitor`, `speaker`, `camera`, `ceiling_sigh`)
+     - Continuous 0.25 Hz chest breathing + gentle torso sway + talking micro-nods
+     - Automatic spring-damped ponytail/hair physics on all `J_Sec_Hair*` chains!
+  5. Living Cinema Camera Drift (`add_living_camera_drift`):
+     Adds subtle smooth breathing push-in/drift to every camera so zero shots feel
+     like static security cameras.
 """
 
 import math
@@ -24,11 +33,44 @@ from typing import Dict, List, Optional, Tuple
 MOOD_PRESETS: Dict[str, Dict[str, Dict[str, float]]] = {
     "working_focused": {
         "upper": {
-            "Fcl_BRW_Angry": 0.14,
-            "Fcl_EYE_Close": 0.06,
+            "Fcl_BRW_Angry": 0.16,
+            "Fcl_EYE_Close": 0.05,
         },
         "mouth": {
-            "Fcl_MTH_Small": 0.12,
+            "Fcl_MTH_Small": 0.10,
+        },
+    },
+    "curious_skeptical": {
+        "upper": {
+            "Fcl_BRW_Surprised": 0.54,
+            "Fcl_BRW_Angry": 0.26,
+            "Fcl_EYE_Close": 0.16,
+        },
+        "mouth": {
+            "Fcl_MTH_Small": 0.22,
+            "Fcl_MTH_Down": 0.14,
+        },
+    },
+    "earnest_explain": {
+        "upper": {
+            "Fcl_BRW_Fun": 0.42,
+            "Fcl_BRW_Surprised": 0.18,
+            "Fcl_EYE_Fun": 0.16,
+        },
+        "mouth": {
+            "Fcl_MTH_Fun": 0.34,
+        },
+    },
+    "smug_smirk": {
+        "upper": {
+            "Fcl_BRW_Fun": 0.62,
+            "Fcl_EYE_Close": 0.26,
+            "Fcl_EYE_Fun": 0.38,
+        },
+        "mouth": {
+            "Fcl_MTH_Fun": 0.88,
+            "Fcl_MTH_Joy": 0.34,
+            "Fcl_MTH_Up": 0.34,
         },
     },
     "relieved_happy": {
@@ -44,14 +86,14 @@ MOOD_PRESETS: Dict[str, Dict[str, Dict[str, float]]] = {
     },
     "bracing_suspicious": {
         "upper": {
-            "Fcl_BRW_Angry": 0.36,
-            "Fcl_BRW_Sorrow": 0.22,
-            "Fcl_EYE_Angry": 0.34,
-            "Fcl_EYE_Close": 0.16,
+            "Fcl_BRW_Angry": 0.48,
+            "Fcl_BRW_Sorrow": 0.24,
+            "Fcl_EYE_Angry": 0.42,
+            "Fcl_EYE_Close": 0.22,
         },
         "mouth": {
-            "Fcl_MTH_Down": 0.26,
-            "Fcl_MTH_Small": 0.20,
+            "Fcl_MTH_Down": 0.32,
+            "Fcl_MTH_Small": 0.22,
         },
     },
     "shock_disbelief": {
@@ -129,12 +171,15 @@ VOWEL_KEYS = ("Fcl_MTH_A", "Fcl_MTH_I", "Fcl_MTH_U", "Fcl_MTH_E", "Fcl_MTH_O", "
 # 2. Automatic ElevenLabs [tone] Tag -> Mood Preset Parser
 # ---------------------------------------------------------------------------
 _TONE_RULES: List[Tuple[Tuple[str, ...], str]] = [
+    (("smirk", "smug", "knowing", "amused", "mic drop", "gotcha", "exactly"), "smug_smirk"),
+    (("curious", "skeptical", "quizzical", "raised brow", "really"), "curious_skeptical"),
+    (("explain", "earnest", "teaching", "confident", "matter-of-fact"), "earnest_explain"),
     (("deadpan", "flat", "done", "numb", "hollow", "defeated", "monotone", "dry"), "flat_deadpan"),
     (("sigh", "exhausted", "tired", "drained"), "exhausted_sigh"),
     (("fake smile", "forced", "strained", "corporate"), "polite_fake_smile"),
     (("upset", "frustrated", "annoyed", "exasperated", "angry", "irritated", "fed up", "mad"), "upset_exasperated"),
     (("shock", "disbelief", "stunned", "horrified", "what", "alarmed", "surprised"), "shock_disbelief"),
-    (("suspicious", "skeptical", "bracing", "wary", "hesitant", "dread"), "bracing_suspicious"),
+    (("suspicious", "bracing", "wary", "hesitant", "dread"), "bracing_suspicious"),
     (("happy", "relieved", "cheerful", "pleased", "warm", "smiling", "glad", "excited"), "relieved_happy"),
     (("focused", "working", "casual", "calm", "conversational"), "working_focused"),
 ]
@@ -387,11 +432,13 @@ def bake_mood_and_lipsync(
                            lip.get("E", 0.0), lip.get("O", 0.0))
         sp_e = speech_energy[min(fr - 1, len(speech_energy) - 1)] if speech_energy else vowel_energy
 
-        # Subtle living brow emphasis while speaking (zero static mask face!)
-        if sp_e > 0.15 and active_mood != "flat_deadpan":
-            pulse = 0.10 * sp_e * (0.5 + 0.5 * math.sin(fr * 0.42))
+        # Lively human brow emphasis while speaking (clearly legible on mobile, zero static mask!)
+        if sp_e > 0.14 and active_mood != "flat_deadpan":
+            pulse = 0.22 * sp_e * (0.5 + 0.5 * math.sin(fr * 0.45))
             if active_mood in ("upset_exasperated", "bracing_suspicious"):
                 upper["Fcl_BRW_Angry"] = min(1.0, upper.get("Fcl_BRW_Angry", 0.0) + pulse)
+            elif active_mood in ("curious_skeptical", "shock_disbelief"):
+                upper["Fcl_BRW_Surprised"] = min(1.0, upper.get("Fcl_BRW_Surprised", 0.0) + pulse)
             else:
                 upper["Fcl_BRW_Fun"] = min(1.0, upper.get("Fcl_BRW_Fun", 0.0) + pulse)
 
@@ -489,11 +536,16 @@ def bake_eyes_breathing_and_hair_physics(
     for fr in sample_frs:
         t = fr / float(fps)
 
-        # 1. Eye-line tracking + tiny natural saccade micro-life
+        # 1. Eye-line tracking + lively natural thinking micro-darts (kills robotic staring!)
         epitch, eyaw = eval_smooth_keyframes(fr, eye_keyframes)
-        # Micro natural eye stabilization sway (0.4 deg)
-        epitch += 0.35 * math.sin(t * 1.1)
-        eyaw += 0.40 * math.cos(t * 0.75)
+        # Occasional brief thinking eye-dart every ~2.6s (0.35s duration)
+        dart_cyc = (t % 2.65)
+        if 1.10 <= dart_cyc <= 1.48:
+            dp = math.sin(math.pi * (dart_cyc - 1.10) / 0.38)
+            eyaw += 2.8 * dp * (1.0 if int(t // 2.65) % 2 == 0 else -1.0)
+            epitch -= 1.2 * dp
+        epitch += 0.45 * math.sin(t * 1.15)
+        eyaw += 0.55 * math.cos(t * 0.80)
         eq = Euler((math.radians(epitch), math.radians(eyaw), 0.0), 'XYZ').to_quaternion()
         for pe in pb_eyes:
             pe.rotation_quaternion = eq

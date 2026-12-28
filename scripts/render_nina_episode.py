@@ -249,12 +249,12 @@ typing_deltas = sample_mixamo_clip(TYPING_FBX, SAMPLE_FRAMES, pingpong_span=87)
 idle_deltas = sample_mixamo_clip(IDLE_FBX, SAMPLE_FRAMES)
 
 # Look target presets: (head_pitch, head_yaw, head_roll), (eye_pitch, eye_yaw), torso_yaw_deg
-# Positive torso_yaw/head_yaw turns subtly toward Boss speakerphone (+X, viewer's right)!
+# Positive torso_yaw turns chest & shoulders cleanly toward Boss speakerphone (+X, viewer's right)!
 LOOK_PRESETS = {
-    "monitor": ((4.5,  10.0,  0.0), (3.0,  6.0),  -3.0),
-    "speaker": ((2.0, -11.0,  1.5), (4.5, -7.0), +12.5),  # natural 12.5 deg torso lean toward speaker!
+    "monitor": ((4.5,  10.0,  0.0), (3.0,  6.0),  -4.0),
+    "speaker": ((4.5, -15.0,  2.5), (5.5, -8.5), +24.0),  # clear 24 deg torso turn angling directly toward speaker!
     "camera":  ((1.0,   4.0,  0.0), (-1.5, 2.0),  +3.0),  # dead-center lens lock!
-    "ceiling": ((-9.0,  0.0,  1.5), (-7.0, 0.0),  +4.0),  # tired sigh glance up!
+    "ceiling": ((-9.0,  0.0,  2.0), (-7.0, 0.0),  +4.0),  # tired sigh glance up!
 }
 
 # Build smooth head, eye, and subtle upper-torso keyframes automatically from dialogue + shots!
@@ -294,8 +294,8 @@ def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
 
     breath = math.sin(t * 1.65)
     sway = math.sin(t * 0.72)
-    talk_nod = (1.8 * sp_e * math.sin(t * 11.5)) if sp_e > 0.15 else 0.0
-    talk_tilt = (1.1 * sp_e * math.cos(t * 7.2)) if sp_e > 0.15 else 0.0
+    talk_nod = (3.2 * sp_e * math.sin(t * 11.2)) if sp_e > 0.14 else 0.0
+    talk_tilt = (2.2 * sp_e * math.cos(t * 6.8)) if sp_e > 0.14 else 0.0
 
     solved_world = {}
     for _, v_name in BONE_MAP:
@@ -318,13 +318,14 @@ def solve_and_keyframe_nina(frame, delta_map, is_typing=False):
         rest_under_parent = (parent_w @ nina_rest_local_rel[v_name]).normalized()
         local_q = (rest_under_parent.inverted() @ target_w).to_quaternion().normalized()
 
-        # Subtle natural 12-15 deg upper-torso turn distributed across Spine -> Chest -> UpperChest!
+        # Clear natural upper-torso turn distributed across Spine -> Chest -> UpperChest!
+        # In VRM Y-up spine local space, +yaw turns Nina's chest toward +X (Boss speakerphone)!
         if v_name == "J_Bip_C_Spine":
-            local_q = (local_q @ Euler((0.0, math.radians(-torso_yaw * 0.25), 0.0), 'XYZ').to_quaternion()).normalized()
+            local_q = (local_q @ Euler((0.0, math.radians(+torso_yaw * 0.25), 0.0), 'XYZ').to_quaternion()).normalized()
         elif v_name == "J_Bip_C_Chest":
-            local_q = (local_q @ Euler((0.0, math.radians(-torso_yaw * 0.40), 0.0), 'XYZ').to_quaternion()).normalized()
+            local_q = (local_q @ Euler((0.0, math.radians(+torso_yaw * 0.40), 0.0), 'XYZ').to_quaternion()).normalized()
         elif v_name == "J_Bip_C_UpperChest":
-            br_q = Euler((math.radians(breath * 1.6), math.radians(-torso_yaw * 0.35 + sway * 1.1), 0.0), 'XYZ').to_quaternion()
+            br_q = Euler((math.radians(breath * 1.6), math.radians(+torso_yaw * 0.35 + sway * 1.1), 0.0), 'XYZ').to_quaternion()
             local_q = (local_q @ br_q).normalized()
         elif v_name in ("J_Bip_L_Shoulder", "J_Bip_R_Shoulder"):
             sgn = 1.0 if "_L_" in v_name else -1.0
@@ -353,23 +354,37 @@ bake_eyes_breathing_and_hair_physics(
     head_keyframes=head_kfs, eye_keyframes=eye_kfs, speech_energy=SPEECH_ENERGY, step=2,
 )
 
-# Grounded seating & keyboard check
-scene.frame_set(15)
-bpy.context.view_layer.update()
-l_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_L_Middle2'].tail
-r_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_R_Middle2'].tail
-tips_mid = (l_tip + r_tip) * 0.5
-if posture_for_frame(15) == "typing":
-    dz_nina = max(-0.03, min(0.035, 0.785 - tips_mid.z))
-    nina_arm.location.z += dz_nina
-    bpy.context.view_layer.update()
-    l_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_L_Middle2'].tail
-    r_tip = nina_arm.matrix_world @ nina_arm.pose.bones['J_Bip_R_Middle2'].tail
-    tips_mid = (l_tip + r_tip) * 0.5
-    kb_pivot = bpy.data.objects.get("Keyboard_Pivot")
-    if kb_pivot:
-        # Center keycaps directly under fingertips (+Y is toward Nina, so +0.014 keeps all 10 fingers ON keys!)
-        kb_pivot.location = Vector((tips_mid.x, tips_mid.y + 0.014, 0.746))
+# Zero-clip keyboard calibration: scan ALL typing frames for the lowest fingertip Z so fingers NEVER mesh with keycaps!
+typing_frs = [fr for fr in SAMPLE_FRAMES if posture_for_frame(fr) == "typing"]
+if typing_frs:
+    tip_bones = [
+        "J_Bip_L_Index2", "J_Bip_L_Middle2", "J_Bip_L_Ring2",
+        "J_Bip_R_Index2", "J_Bip_R_Middle2", "J_Bip_R_Ring2",
+    ]
+    min_tip_z = 999.0
+    xs_all, ys_all = [], []
+    for tfr in typing_frs[::2]:
+        scene.frame_set(tfr)
+        bpy.context.view_layer.update()
+        for tb in tip_bones:
+            pb = nina_arm.pose.bones.get(tb)
+            if pb:
+                wpos = nina_arm.matrix_world @ pb.tail
+                min_tip_z = min(min_tip_z, wpos.z)
+                xs_all.append(wpos.x)
+                ys_all.append(wpos.y)
+    # Top of Keyboard_Keys_Merged sits at ~0.770m when kb_pivot.z = 0.746 -> keep lowest fingertip cleanly >= 0.782m!
+    target_min_z = 0.784
+    if min_tip_z < 900.0:
+        dz_nina = max(-0.025, min(0.055, target_min_z - min_tip_z))
+        nina_arm.location.z += dz_nina
+        bpy.context.view_layer.update()
+        avg_x = sum(xs_all) / max(1, len(xs_all))
+        avg_y = sum(ys_all) / max(1, len(ys_all))
+        kb_pivot = bpy.data.objects.get("Keyboard_Pivot")
+        if kb_pivot:
+            # Place keycaps cleanly centered under fingertips (+0.014 toward Nina) and slightly recessed if still close
+            kb_pivot.location = Vector((avg_x, avg_y + 0.014, 0.742))
 
 scene.frame_set(min(TOTAL_FRAMES, 60))
 bpy.context.view_layer.update()
@@ -509,13 +524,13 @@ c_boss.data.dof.focus_object = None
 c_boss.data.dof.aperture_fstop = 2.6
 point_at(c_boss, (spk_pos.x - 0.11, spk_pos.y + 0.10, spk_pos.z + 0.14))
 
-ots_base = (0.44, 0.42, 1.45)
+ots_base = (0.46, 0.34, 1.36)
 c_ots.location = Vector(ots_base)
 c_ots.data.lens = 38.0
 c_ots.data.dof.use_dof = True
 c_ots.data.dof.focus_object = mon_scr
-c_ots.data.dof.aperture_fstop = 4.5
-point_at(c_ots, (-0.33, -0.68, 1.03))
+c_ots.data.dof.aperture_fstop = 4.0
+point_at(c_ots, (-0.38, -0.72, 1.05))
 
 wide_base = (0.72, -2.14, 1.35)
 c_wide.location = Vector(wide_base)
